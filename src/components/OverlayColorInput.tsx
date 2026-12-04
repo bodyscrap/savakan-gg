@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import {
-  overlayColorParts, overlayColorWithAlpha, overlayColorHsv, overlayColorFromHsv, type OverlayHsv,
+  isValidOverlayAlpha, overlayColorParts, overlayColorWithAlpha, overlayColorHsv, overlayColorFromHsv, type OverlayHsv,
 } from "../domain/overlayLayout";
 import { t } from "../i18n";
 
@@ -24,8 +24,7 @@ export function OverlayColorInput({ label, value, onChange, disabled = false }: 
   const [alphaInput, setAlphaInput] = useState(String(alpha));
   const [hexInput, setHexInput] = useState(code);
   const [open, setOpen] = useState(false);
-  const validAlpha = alphaInput !== "" && Number.isInteger(Number(alphaInput))
-    && Number(alphaInput) >= 0 && Number(alphaInput) <= 255;
+  const validAlpha = alphaInput !== "" && isValidOverlayAlpha(Number(alphaInput));
   const validHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hexInput);
 
   useEffect(() => {
@@ -178,7 +177,7 @@ export function OverlayColorInput({ label, value, onChange, disabled = false }: 
             const raw = event.target.value;
             const next = event.target.valueAsNumber;
             setAlphaInput(raw);
-            if (raw !== "" && Number.isInteger(next) && next >= 0 && next <= 255) {
+            if (raw !== "" && isValidOverlayAlpha(next)) {
               applyColor(overlayColorWithAlpha(value, next));
             } else onChange(value);
           }} /></label>

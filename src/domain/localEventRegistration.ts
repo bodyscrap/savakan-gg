@@ -9,6 +9,8 @@ export type LocalEventRegistration = {
   participants: RegisteredLocalParticipant[];
 };
 
+export const MAX_LOCAL_EVENT_PARTICIPANTS = 512;
+
 export function defaultLocalEventRegistration(): LocalEventRegistration {
   return {
     requireItemSelections: true,
@@ -33,6 +35,23 @@ export function validateRegisteredSelections(participant: LocalEventParticipantI
     participant.categorySelections, registrationCategorySlots(setting),
     setting.totalMinCount ?? 0, setting.totalMaxCount ?? 3,
   );
+}
+
+export function createImportedLocalParticipant(
+  name: string,
+  setting: EventManagementMeta,
+): RegisteredLocalParticipant {
+  const participant = {
+    entrantId: crypto.randomUUID(),
+    name,
+    skill: null,
+    categorySelections: emptyCategorySelections(),
+    selectionsConfirmed: false,
+  };
+  return {
+    ...participant,
+    selectionsConfirmed: validateRegisteredSelections(participant, setting).errors.length === 0,
+  };
 }
 
 export function isRegistrationComplete(participant: RegisteredLocalParticipant, setting: EventManagementMeta): boolean {

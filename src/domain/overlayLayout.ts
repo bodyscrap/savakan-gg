@@ -111,8 +111,12 @@ export function overlayColorParts(value: string): { rgb: string; alpha: number }
   return { rgb: hex.slice(0, 7), alpha };
 }
 
+export function isValidOverlayAlpha(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 255;
+}
+
 export function overlayColorWithAlpha(value: string, alpha: number): string {
-  if (!Number.isInteger(alpha) || alpha < 0 || alpha > 255) {
+  if (!isValidOverlayAlpha(alpha)) {
     throw new Error(t("Alpha値は0〜255の整数で指定してください。"));
   }
   const { rgb } = overlayColorParts(value);
@@ -468,7 +472,7 @@ function validComponent(value: unknown): value is StoredOverlayComponent {
     && (value.imageFileName === undefined || stringIn(value.imageFileName, 1024))
     && (value.imageAspectRatio === undefined || numberIn(value.imageAspectRatio, 1 / 16384, 16384))
     && (value.preserveAspectRatio === undefined || typeof value.preserveAspectRatio === "boolean")
-    && (value.imageAlpha === undefined || numberIn(value.imageAlpha, 0, 255) && Number.isInteger(value.imageAlpha))
+    && (value.imageAlpha === undefined || isValidOverlayAlpha(value.imageAlpha))
     && (value.flipHorizontal === undefined || typeof value.flipHorizontal === "boolean")
     && (value.imageAnimationOnDisplay === undefined || typeof value.imageAnimationOnDisplay === "boolean")
     && (value.imageAnimationValueSource === undefined

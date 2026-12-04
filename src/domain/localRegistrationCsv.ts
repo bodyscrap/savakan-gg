@@ -1,6 +1,11 @@
 import { t } from "../i18n";
 import { emptyCategorySelections } from "./eventManagement";
-import { validateRegisteredSelections, type LocalEventRegistration, type RegisteredLocalParticipant } from "./localEventRegistration";
+import {
+  MAX_LOCAL_EVENT_PARTICIPANTS,
+  validateRegisteredSelections,
+  type LocalEventRegistration,
+  type RegisteredLocalParticipant,
+} from "./localEventRegistration";
 
 export type RegistrationCsv = { headers: string[]; rows: string[][] };
 export type RegistrationCsvMapping = { name: number; categories: Array<number | null>; skill?: number | null };
@@ -40,7 +45,9 @@ export function parseRegistrationCsv(text: string): RegistrationCsv {
   if (cell !== "" || row.length > 0 || closed) finishRow();
   const headers = records.shift();
   if (!headers || headers.some((header) => !header.trim())) throw new Error(t("CSVの先頭行にカラム名を指定してください。"));
-  if (records.length < 1 || records.length > 512) throw new Error(t("CSVの参加者は1〜512人にしてください。"));
+  if (records.length < 1 || records.length > MAX_LOCAL_EVENT_PARTICIPANTS) {
+    throw new Error(t("CSVの参加者は1〜512人にしてください。"));
+  }
   if (records.some((record) => record.length !== headers.length)) throw new Error(t("CSVのカラム数が一致しない行があります。"));
   return { headers: headers.map((header) => header.trim()), rows: records };
 }

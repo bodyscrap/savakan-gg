@@ -5,7 +5,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { t } from "../i18n";
 import {
   MAX_IMAGE_BYTES, MAX_LAYOUT_BYTES, builtInOverlayPreset, mergeOverlayLayouts,
-  overlayPreviewTransform, overlayComponentSelection, overlayComponentDropIndex, overlayComponentBounds, overlayComponentsIntersecting, matchOverlayComponentSizes, centerOverlayComponents, moveOverlayComponents, overlayImageDimensions, fitOverlayImageToCanvas, overlayKindLabels, overlaySourceLabels, overlayTextSources, overlayNumberSources, overlayAnimationValueSources, overlayItemSources, parseOverlayLayouts, parseOverlayLayoutsFile, MAX_OVERLAY_HISTORY_LIMIT,
+  overlayPreviewTransform, overlayComponentSelection, overlayComponentDropIndex, overlayComponentBounds, overlayComponentsIntersecting, matchOverlayComponentSizes, centerOverlayComponents, moveOverlayComponents, overlayImageDimensions, fitOverlayImageToCanvas, overlayKindLabels, overlaySourceLabels, overlayTextSources, overlayNumberSources, overlayAnimationValueSources, overlayItemSources, parseOverlayLayouts, parseOverlayLayoutsFile, MAX_OVERLAY_HISTORY_LIMIT, isValidOverlayAlpha,
   type OverlayCentering, type OverlayComponent, type OverlayLayouts, type OverlayPreset,
 } from "../domain/overlayLayout";
 import { createOverlayPresetArchive, overlayPresetArchiveBase64, parseOverlayPresetArchive } from "../domain/overlayPresetArchive";
@@ -731,7 +731,7 @@ export function OverlayLayoutEditor({ state, savedLayouts, onSave, disabled }: P
     <label>{t("画像の不透明度")}<input type="number" min={0} max={255} step={1} required value={component.imageAlpha ?? 255}
       onChange={(event) => {
         const imageAlpha = event.currentTarget.valueAsNumber;
-        if (Number.isInteger(imageAlpha) && imageAlpha >= 0 && imageAlpha <= 255) updateComponent({ imageAlpha });
+        if (isValidOverlayAlpha(imageAlpha)) updateComponent({ imageAlpha });
       }} /></label>
   </div>;
 
@@ -1019,7 +1019,7 @@ export function OverlayLayoutEditor({ state, savedLayouts, onSave, disabled }: P
               value={component.imageAlpha ?? 255}
               onChange={(event) => {
                 const imageAlpha = event.currentTarget.valueAsNumber;
-                if (Number.isInteger(imageAlpha) && imageAlpha >= 0 && imageAlpha <= 255) updateComponent({ imageAlpha });
+                if (isValidOverlayAlpha(imageAlpha)) updateComponent({ imageAlpha });
               }} /></label>
             : !isTextOrNumberComponent && <OverlayColorInput label="背景色" value={component.background} disabled={busy} onChange={(background) => updateComponent({ background })} />}
           {!isTextOrNumberComponent && frameImageSettings}

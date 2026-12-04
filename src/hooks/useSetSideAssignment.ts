@@ -7,6 +7,7 @@ import {
   type EventSnapshot,
 } from "../domain/bracketDisplay";
 import {
+  oppositePlaySide,
   resolveSideDecisionMethod,
   resolveSidesByDecisionMethod,
   type EventManagementSetting,
@@ -19,6 +20,12 @@ import type { MatchSideDraftSavePlan } from "../domain/matchSideDrafts";
 type SaveSetPlaySideOptions = {
   silent?: boolean;
   manageBusy?: boolean;
+};
+
+type SideAssignmentUpdate = {
+  setSnapshot: SetSnapshot;
+  upperEntrantId: string;
+  upperSide: PlaySide | "";
 };
 
 type UseSetSideAssignmentOptions = {
@@ -50,10 +57,6 @@ type UseSetSideAssignmentOptions = {
   setError: (error: string) => void;
   setMessage: (message: string) => void;
 };
-
-function oppositePlaySide(side: PlaySide): PlaySide {
-  return side === "1P" ? "2P" : "1P";
-}
 
 function orderedPhaseGroupSets(
   event: EventSnapshot,
@@ -234,6 +237,21 @@ export function useSetSideAssignment({
   const saveSetPlaySideRef = useRef(saveSetPlaySide);
   saveSetPlaySideRef.current = saveSetPlaySide;
 
+  async function saveSideAssignmentUpdates(
+    eventSnapshot: EventSnapshot,
+    updates: SideAssignmentUpdate[],
+  ) {
+    for (const update of updates) {
+      await saveSetPlaySideRef.current(
+        eventSnapshot,
+        update.setSnapshot,
+        update.upperEntrantId,
+        update.upperSide,
+        { silent: true, manageBusy: false },
+      );
+    }
+  }
+
   function getConfiguredSideDecisionMethod(): EventManagementSetting["sideDecisionMethod"] {
     if (selectedEventSettingKey === "") {
       return "upper_1p";
@@ -353,9 +371,9 @@ export function useSetSideAssignment({
       }
 
       if (upperSide !== "" && lowerSide === "") {
-        lowerSide = upperSide === "1P" ? "2P" : "1P";
+        lowerSide = oppositePlaySide(upperSide);
       } else if (lowerSide !== "" && upperSide === "") {
-        upperSide = lowerSide === "1P" ? "2P" : "1P";
+        upperSide = oppositePlaySide(lowerSide);
       } else {
         const decided = resolveSidesByDecisionMethod(set.setId, getConfiguredSideDecisionMethod());
         upperSide = decided.upperSide;
@@ -376,12 +394,7 @@ export function useSetSideAssignment({
     autoAssigningSidesRef.current = true;
     void (async () => {
       try {
-        for (const update of updates) {
-          await saveSetPlaySideRef.current(selectedEvent, update.setSnapshot, update.upperEntrantId, update.upperSide, {
-            silent: true,
-            manageBusy: false,
-          });
-        }
+        await saveSideAssignmentUpdates(selectedEvent, updates);
       } finally {
         autoAssigningSidesRef.current = false;
       }
@@ -455,12 +468,7 @@ export function useSetSideAssignment({
 
       autoAssigningSidesRef.current = true;
       try {
-        for (const update of updates) {
-          await saveSetPlaySideRef.current(selectedEvent, update.setSnapshot, update.upperEntrantId, update.upperSide, {
-            silent: true,
-            manageBusy: false,
-          });
-        }
+        await saveSideAssignmentUpdates(selectedEvent, updates);
       } finally {
         autoAssigningSidesRef.current = false;
       }

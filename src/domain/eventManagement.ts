@@ -12,6 +12,11 @@ export type EventManagementSetting = {
   totalMaxCount?: number;
 };
 
+type NormalizedEventManagementSetting = EventManagementSetting & Required<Pick<
+  EventManagementSetting,
+  "categoryMinCounts" | "categoryMaxCounts" | "categoryAllowDuplicates"
+>>;
+
 export function buildEventManagementSettingKey(slug: string, eventId: string): string {
   const trimmed = slug.trim();
   const withoutPrefix = trimmed.startsWith("tournament/")
@@ -25,6 +30,10 @@ export type PlaySideAssignment = {
   upperSide: "1P" | "2P";
   lowerSide: "1P" | "2P";
 };
+
+export function oppositePlaySide(side: PlaySideAssignment["upperSide"]): PlaySideAssignment["upperSide"] {
+  return side === "1P" ? "2P" : "1P";
+}
 
 export function resolveSwappedMatchSideAssignment(
   upperDraft: PlaySideAssignment["upperSide"] | "",
@@ -41,7 +50,7 @@ export function resolveRandomMatchSideAssignment(randomValue: number): PlaySideA
   const upperSide = randomValue < 0.5 ? "1P" : "2P";
   return {
     upperSide,
-    lowerSide: upperSide === "1P" ? "2P" : "1P",
+    lowerSide: oppositePlaySide(upperSide),
   };
 }
 
@@ -63,7 +72,7 @@ export function resolveMatchSideAssignment(
 
   return {
     upperSide,
-    lowerSide: upperSide === "1P" ? "2P" : "1P",
+    lowerSide: oppositePlaySide(upperSide),
   };
 }
 
@@ -223,9 +232,10 @@ export function resolveSidesByDecisionMethod(
       accumulator = (accumulator + setId.charCodeAt(index)) % 9973;
     }
     const upperIsOneP = accumulator % 2 === 0;
+    const upperSide = upperIsOneP ? "1P" : "2P";
     return {
-      upperSide: upperIsOneP ? "1P" : "2P",
-      lowerSide: upperIsOneP ? "2P" : "1P",
+      upperSide,
+      lowerSide: oppositePlaySide(upperSide),
     };
   }
 
@@ -245,48 +255,49 @@ export function clampNonNegativeInteger(value: number, fallback: number): number
   return rounded;
 }
 
+function normalizeCategorySlotArray<T>(
+  value: unknown,
+  fallbackValue: T,
+  normalize: (item: unknown) => T,
+): T[] {
+  const source = Array.isArray(value) ? value.slice(0, MAX_CATEGORY_SLOTS) : [];
+  const normalized = source.map(normalize);
+  while (normalized.length < MAX_CATEGORY_SLOTS) {
+    normalized.push(fallbackValue);
+  }
+  return normalized;
+}
+
 export function normalizeSelectionCountArrays(
   value: unknown,
   fallbackValue: number,
 ): number[] {
-  const source = Array.isArray(value) ? value : [];
-  const normalized = source
-    .slice(0, MAX_CATEGORY_SLOTS)
-    .map((item) => clampNonNegativeInteger(Number(item), fallbackValue));
-
-  while (normalized.length < MAX_CATEGORY_SLOTS) {
-    normalized.push(fallbackValue);
-  }
-
-  return normalized;
+  return normalizeCategorySlotArray(
+    value,
+    fallbackValue,
+    (item) => clampNonNegativeInteger(Number(item), fallbackValue),
+  );
 }
 
 export function normalizeAllowDuplicatesArray(value: unknown): boolean[] {
-  const source = Array.isArray(value) ? value : [];
-  const normalized = source
-    .slice(0, MAX_CATEGORY_SLOTS)
-    .map((item) => Boolean(item));
-
-  while (normalized.length < MAX_CATEGORY_SLOTS) {
-    normalized.push(false);
-  }
-
-  return normalized;
+  return normalizeCategorySlotArray(value, false, Boolean);
 }
 
-export function normalizeEventManagementSetting(rawValue: unknown): EventManagementSetting {
+export function normalizeEventManagementSetting(rawValue: unknown): NormalizedEventManagementSetting {
   const source = rawValue && typeof rawValue === "object"
     ? (rawValue as Partial<EventManagementSetting>)
     : {};
 
   const sideDecisionMethod = resolveSideDecisionMethod(source.sideDecisionMethod);
 
-  const ids = Array.isArray(source.itemListIds)
-    ? source.itemListIds.filter((id): id is string => typeof id === "string").slice(0, MAX_CATEGORY_SLOTS)
+  const sourceIds = Array.isArray(source.itemListIds)
+    ? source.itemListIds.filter((id): id is string => typeof id === "string")
     : [];
-  while (ids.length < MAX_CATEGORY_SLOTS) {
-    ids.push("");
-  }
+  const ids = normalizeCategorySlotArray(
+    sourceIds,
+    "",
+    (id) => typeof id === "string" ? id : "",
+  );
 
   const categoryMinCounts = normalizeSelectionCountArrays(source.categoryMinCounts, 0);
   const categoryMaxCounts = normalizeSelectionCountArrays(source.categoryMaxCounts, 1)
@@ -320,9 +331,9 @@ export function removeItemListFromEventManagementSettings(
   for (const [key, value] of Object.entries(settings)) {
     const normalized = normalizeEventManagementSetting(value);
     const itemListIds = [...normalized.itemListIds];
-    const categoryMinCounts = normalizeSelectionCountArrays(normalized.categoryMinCounts, 0);
-    const categoryMaxCounts = normalizeSelectionCountArrays(normalized.categoryMaxCounts, 1);
-    const categoryAllowDuplicates = normalizeAllowDuplicatesArray(normalized.categoryAllowDuplicates);
+    const categoryMinCounts = [...normalized.categoryMinCounts];
+    const categoryMaxCounts = [...normalized.categoryMaxCounts];
+    const categoryAllowDuplicates = [...normalized.categoryAllowDuplicates];
 
     for (let index = 0; index < MAX_CATEGORY_SLOTS; index += 1) {
       if (itemListIds[index] === itemListId) {
@@ -333,13 +344,13 @@ export function removeItemListFromEventManagementSettings(
       }
     }
 
-    next[key] = normalizeEventManagementSetting({
+    next[key] = {
       ...normalized,
       itemListIds,
       categoryMinCounts,
       categoryMaxCounts,
       categoryAllowDuplicates,
-    });
+    };
   }
   return next;
 }
