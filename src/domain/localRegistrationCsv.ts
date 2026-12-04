@@ -1,7 +1,6 @@
 import { t } from "../i18n";
-import { FREE_TEXT_LIST_ID } from "./itemList";
 import { emptyCategorySelections } from "./eventManagement";
-import { registrationCategorySlots, validateRegisteredSelections, type LocalEventRegistration, type RegisteredLocalParticipant } from "./localEventRegistration";
+import { validateRegisteredSelections, type LocalEventRegistration, type RegisteredLocalParticipant } from "./localEventRegistration";
 
 export type RegistrationCsv = { headers: string[]; rows: string[][] };
 export type RegistrationCsvMapping = { name: number; categories: Array<number | null>; skill?: number | null };
@@ -56,7 +55,6 @@ export function importRegistrationCsv(
     || (mapping.skill !== null && mapping.skill !== undefined && !validColumn(mapping.skill))) {
     throw new Error(t("取り込みに使用するカラムを選択してください。"));
   }
-  const slots = registrationCategorySlots(registration.setting);
   return csv.rows.map((row, index) => {
     const name = row[mapping.name].trim();
     if (!name) throw new Error(t("CSVの{row}行目にプレイヤー名がありません。", { row: index + 2 }));
@@ -66,15 +64,17 @@ export function importRegistrationCsv(
       throw new Error(t("CSVの{row}行目のSkill Tierは0以上の整数で入力してください。", { row: index + 2 }));
     }
     const categorySelections = emptyCategorySelections();
-    for (const slot of slots) {
-      const column = mapping.categories[slot.slotIndex];
+    for (let slotIndex = 0; slotIndex < categorySelections.length; slotIndex += 1) {
+      const column = mapping.categories[slotIndex];
       if (column === null || column === undefined) continue;
-      const items = row[column].split(/[,\r\n]+/).map((item) => item.trim())
-        .filter((item) => item !== "" && (slot.list.id === FREE_TEXT_LIST_ID || slot.list.items.includes(item)));
-      categorySelections[slot.slotIndex] = slot.allowDuplicates ? items : [...new Set(items)];
+      categorySelections[slotIndex] = row[column].split(/[,\r\n]+/);
     }
     const participant = { entrantId: createId(), name, skill, categorySelections, selectionsConfirmed: false };
-    participant.selectionsConfirmed = validateRegisteredSelections(participant, registration.setting).errors.length === 0;
-    return participant;
+    const validated = validateRegisteredSelections(participant, registration.setting);
+    return {
+      ...participant,
+      categorySelections: validated.normalizedBySlot,
+      selectionsConfirmed: validated.errors.length === 0,
+    };
   });
 }

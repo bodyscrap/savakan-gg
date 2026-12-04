@@ -70,6 +70,7 @@ import { useSetResultPersistence } from "../hooks/useSetResultPersistence";
 import { usePlayerMetaDrafts } from "../hooks/usePlayerMetaDrafts";
 import { useEventManagementSettings } from "../hooks/useEventManagementSettings";
 import { buildEventManagementSettingKey } from "../domain/eventManagement";
+import { buildEventResult } from "../domain/eventResult";
 import { buildInitialPhaseSeedMapping, buildInitialPhaseSeedSwap, canShuffleInitialPhaseSeeds, getInitialPhasePlayerPositions } from "../domain/initialPhaseSeedShuffle";
 import type { PlayerSeedSwapControls } from "../components/PlayerSeedSwap";
 import { useEventSnapshotMaintenance } from "../hooks/useEventSnapshotMaintenance";
@@ -228,6 +229,7 @@ function App() {
   const [selectedEventId, setSelectedEventId] = useState("");
   const [selectedPhaseName, setSelectedPhaseName] = useState("");
   const [selectedPhasePoolKey, setSelectedPhasePoolKey] = useState("");
+  const [resultEventId, setResultEventId] = useState<string | null>(null);
   const [activeMatchSetId, setActiveMatchSetId] = useState("");
   const [seedSwapEventId, setSeedSwapEventId] = useState("");
   const seedSwapSavingRef = useRef(false);
@@ -1664,6 +1666,7 @@ function App() {
   }
 
   const {
+    phasePoolGroups,
     phaseNames,
     phaseScopedPoolGroups,
     selectedPhasePoolGroup,
@@ -2089,6 +2092,7 @@ function App() {
       }
       setSelectedPhaseName(request.phaseName);
       setSelectedPhasePoolKey(`id:${request.phaseGroupId}`);
+      setResultEventId(null);
       setActiveTab("bracket");
       try {
         await sendExternalScoreSyncRequest({
@@ -2455,6 +2459,10 @@ function App() {
     formatScoreValue,
     isDqScoreValue,
   });
+  const eventResult = useMemo(
+    () => buildEventResult({ event: selectedEvent, phasePoolGroups, phaseNames, pendingResultBySetId }),
+    [pendingResultBySetId, phaseNames, phasePoolGroups, selectedEvent],
+  );
 
   usePhasePoolSelection({
     phaseNames,
@@ -3312,6 +3320,14 @@ function App() {
             phaseNames={phaseNames}
             selectedPhaseName={selectedPhaseName}
             onPhaseNameChange={setSelectedPhaseName}
+            result={eventResult && {
+              result: eventResult,
+              entrants: selectedEventEntrants,
+              categorySlots: configuredCategorySlots,
+              usageList: selectedCategoryUsageList,
+            }}
+            resultSelected={resultEventId !== null && resultEventId === selectedEvent?.eventId}
+            onResultSelectedChange={(selected) => setResultEventId(selected ? selectedEvent?.eventId ?? null : null)}
             phaseScopedPoolGroups={phaseScopedPoolGroups}
             selectedPhasePoolGroup={selectedPhasePoolGroup}
             selectedPoolScoreEditLocked={seedSwapActive || selectedPoolScoreEditLocked}

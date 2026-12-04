@@ -14,6 +14,9 @@ import { FirstToNWinsBracket } from "./FirstToNWinsBracket";
 import type { RoundRobinMatrixRowView } from "./RoundRobinMatrix";
 import type { FeatureMessage } from "../domain/messages";
 import { PlayerSeedSwapToggle, type PlayerSeedSwapControls } from "./PlayerSeedSwap";
+import { BracketResult, type BracketResultProps } from "./BracketResult";
+
+const RESULT_PHASE_VALUE = "__result__";
 
 type RoundRobinDiagnostics = {
   candidateSetCount: number;
@@ -48,6 +51,9 @@ type BracketTabProps = {
   phaseNames: string[];
   selectedPhaseName: string;
   onPhaseNameChange: (phaseName: string) => void;
+  result: Omit<BracketResultProps, "aliasNamesByEntrantId" | "useAliasName"> | null;
+  resultSelected: boolean;
+  onResultSelectedChange: (selected: boolean) => void;
   phaseScopedPoolGroups: PhasePoolGroup[];
   selectedPhasePoolGroup: PhasePoolGroup | null;
   selectedPoolScoreEditLocked: boolean;
@@ -110,6 +116,9 @@ export function BracketTab({
   phaseNames,
   selectedPhaseName,
   onPhaseNameChange,
+  result,
+  resultSelected,
+  onResultSelectedChange,
   phaseScopedPoolGroups,
   selectedPhasePoolGroup,
   selectedPoolScoreEditLocked,
@@ -162,6 +171,7 @@ export function BracketTab({
   const selectedBracketModel = selectedPhasePoolGroup
     ? getBracketProgressionModel(selectedPhasePoolGroup.bracketType)
     : null;
+  const showResult = resultSelected && result !== null;
 
   useEffect(() => {
     const phaseGroup = bracketWheelRef.current;
@@ -220,8 +230,14 @@ export function BracketTab({
             <div className="bracket-scope-controls" aria-label={t("ブラケット表示範囲")}>
               <label className="bracket-scope-field" htmlFor="phase-select">{t("対象フェーズ")}<select
                   id="phase-select"
-                  value={selectedPhaseName}
-                  onChange={(event) => onPhaseNameChange(event.currentTarget.value)}
+                  value={showResult ? RESULT_PHASE_VALUE : selectedPhaseName}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    onResultSelectedChange(value === RESULT_PHASE_VALUE);
+                    if (value !== RESULT_PHASE_VALUE) {
+                      onPhaseNameChange(value);
+                    }
+                  }}
                   disabled={phaseNames.length === 0}
                 >
                   {phaseNames.length === 0 ? (
@@ -233,6 +249,7 @@ export function BracketTab({
                       </option>
                     ))
                   )}
+                  {result && <option value={RESULT_PHASE_VALUE}>Result</option>}
                 </select>
               </label>
 
@@ -240,7 +257,7 @@ export function BracketTab({
                   id="phase-pool-select"
                   value={selectedPhasePoolGroup?.key ?? ""}
                   onChange={(event) => onPhasePoolChange(event.currentTarget.value)}
-                  disabled={phaseScopedPoolGroups.length === 0}
+                  disabled={showResult || phaseScopedPoolGroups.length === 0}
                 >
                   {phaseScopedPoolGroups.length === 0 ? (
                     <option value="">{t("フェーズ/プールがありません")}</option>
@@ -287,7 +304,13 @@ export function BracketTab({
           </div>
 
           <div className="phase-groups">
-            {!selectedPhasePoolGroup ? (
+            {showResult ? (
+              <BracketResult
+                {...result}
+                aliasNamesByEntrantId={aliasNamesByEntrantId}
+                useAliasName={useAliasName}
+              />
+            ) : !selectedPhasePoolGroup ? (
               <p className="meta">{t("選択中イベントにフェーズ/プール情報がありません。")}</p>
             ) : (
               <section ref={bracketWheelRef} className="phase-group" key={selectedPhasePoolGroup.key}>

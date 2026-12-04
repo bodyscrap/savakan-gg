@@ -691,6 +691,8 @@ export const componentTranslations: Record<string, string> = {
   "次フェーズ枠未取得": "Advancement slots not available",
   "順位": "Rank",
   "プレイヤー": "Player",
+  "最終フェーズ: {phase}": "Final phase: {phase}",
+  "最終フェーズの全試合が終了すると順位が表示されます。": "Standings appear once every match in the final phase is finished.",
   "設定に戻る": "Back to settings",
   "更新ボタンで問い合わせ、1秒以内に応答したユーザーを表示します。": "Press Update to discover users that respond within one second.",
   "ユーザーIDが重複しています。重複しているユーザーは赤字で表示されます。": "Duplicate user IDs found. Affected users are shown in red.",

@@ -2417,6 +2417,16 @@ button:disabled {
   color: #15803d;
 }
 
+.bracket-result-standings th,
+.bracket-result-standings td {
+  text-align: left;
+  white-space: normal;
+}
+
+.bracket-result h4 {
+  margin: 0.9rem 0 0;
+}
+
 .round-robin-set-card {
   min-width: 0;
 }
