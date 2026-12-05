@@ -91,64 +91,60 @@ export function EventSelector({
                 autoComplete="off"
               />
             </label>
-            <label htmlFor="home-snapshot-select" style={{ display: "grid", gap: "0.3rem" }}>
-              <span className="meta">{t("スナップショット選択")}</span>
-              <select
-                id="home-snapshot-select"
-                value={selectedItemKey}
-                onChange={(e) => onSelectedKeyChange(e.currentTarget.value)}
-              >
-                <option value="" disabled>
-                  {filteredItems.length === 0 ? t("一致するスナップショットがありません") : t("スナップショットを選択")}
-                </option>
-                {filteredItems.map((item) => (
-                  <option key={localSnapshotItemKey(item)} value={localSnapshotItemKey(item)}>
-                    {item.origin === "local" ? t("ローカル") : t("start.gg")} / {localSnapshotAliasLabel(item)}
-                  </option>
-                ))}
-              </select>
-            </label>
             {refreshButton}
           </div>
 
-          {selectedItem ? (() => {
-            const itemKey = localSnapshotItemKey(selectedItem);
-            const isDeleting = deletingKey === itemKey;
-            const selectedPhaseName = typeof selectedItem.lastSelectedPhaseName === "string"
-              ? selectedItem.lastSelectedPhaseName.trim()
-              : "";
-            const selectedPhaseGroupName = typeof selectedItem.lastSelectedPhaseGroupName === "string"
-              ? selectedItem.lastSelectedPhaseGroupName.trim()
-              : "";
-            const selectedPhasePoolLabel = selectedPhaseName !== "" && selectedPhaseGroupName !== ""
-              ? `${selectedPhaseName === "Phase 未設定" ? t("Phase 未設定") : selectedPhaseName} / Pool ${selectedPhaseGroupName === "Pool 未設定" ? t("Pool 未設定") : selectedPhaseGroupName}`
-              : "-";
+          {filteredItems.length === 0 ? (
+            <p className="meta">{t("一致するスナップショットがありません")}</p>
+          ) : (
+            <div className="event-list item-list-compact-list snapshot-card-list">
+              {filteredItems.map((item) => {
+                const itemKey = localSnapshotItemKey(item);
+                const isSelected = selectedItemKey === itemKey;
+                const isDeleting = deletingKey === itemKey;
+                const selectedPhaseName = typeof item.lastSelectedPhaseName === "string"
+                  ? item.lastSelectedPhaseName.trim()
+                  : "";
+                const selectedPhaseGroupName = typeof item.lastSelectedPhaseGroupName === "string"
+                  ? item.lastSelectedPhaseGroupName.trim()
+                  : "";
+                const selectedPhasePoolLabel = selectedPhaseName !== "" && selectedPhaseGroupName !== ""
+                  ? `${selectedPhaseName === "Phase 未設定" ? t("Phase 未設定") : selectedPhaseName} / Pool ${selectedPhaseGroupName === "Pool 未設定" ? t("Pool 未設定") : selectedPhaseGroupName}`
+                  : "-";
 
-            return (
-              <>
-                <article className="event-list-item home-detail-card">
-                  <div className="event-list-head">
-                    <h3>{localSnapshotAliasLabel(selectedItem)}</h3>
-                    <span className="meta">{new Date(selectedItem.updatedAt).toLocaleString()}</span>
-                  </div>
-                  <p className="meta">{selectedItem.origin === "local" ? t("ローカルイベント") : t("start.ggイベント")} / {t("tournament名: {value1}, event名: {value2}, 前回選択Phase/Pool: {value3}", { value1: selectedItem.tournamentName, value2: selectedItem.eventName, value3: selectedPhasePoolLabel })}</p>
-                </article>
-                <div className="home-detail-actions">
-                  <button type="button" className="ghost" disabled={busy || isDeleting} onClick={() => onSelectEvent(selectedItem)}>{t("スナップショットを選択")}</button>
-                  <button type="button" className="ghost" disabled={busy || isDeleting} onClick={() => onDeleteEvent(selectedItem)}>
-                    {isDeleting ? t("削除中...") : t("削除")}
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={busy || isDeleting}
-                    onClick={() => onExportShareFile(selectedItem)}
-                  >{t("エクスポート")}</button>
-                </div>
-              </>
-            );
-          })() : (
-            <p className="meta" style={{ marginTop: "0.7rem" }}>{t("一致する大会がありません。")}</p>
+                return (
+                  <article className={`event-list-item item-list-compact-card${isSelected ? " selected" : ""}`} key={itemKey}>
+                    <div className="event-list-head">
+                      <div>
+                        <h3>{localSnapshotAliasLabel(item)}</h3>
+                        <p className="meta">{item.origin === "local" ? t("ローカルイベント") : t("start.ggイベント")} / {new Date(item.updatedAt).toLocaleString()}</p>
+                      </div>
+                      <div className="snapshot-card-actions">
+                        <button
+                          type="button"
+                          className="ghost tiny"
+                          disabled={busy || isDeleting}
+                          onClick={() => {
+                            onSelectedKeyChange(itemKey);
+                            onSelectEvent(item);
+                          }}
+                        >{t("スナップショットを選択")}</button>
+                        <button type="button" className="ghost tiny" disabled={busy || isDeleting} onClick={() => onDeleteEvent(item)}>
+                          {isDeleting ? t("削除中...") : t("削除")}
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost tiny"
+                          disabled={busy || isDeleting}
+                          onClick={() => onExportShareFile(item)}
+                        >{t("エクスポート")}</button>
+                      </div>
+                    </div>
+                    <p className="meta">{t("tournament名: {value1}, event名: {value2}, 前回選択Phase/Pool: {value3}", { value1: item.tournamentName, value2: item.eventName, value3: selectedPhasePoolLabel })}</p>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </>
       )}

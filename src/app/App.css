@@ -1348,6 +1348,13 @@ button:disabled {
   gap: 0.5rem;
 }
 
+.snapshot-card-list {
+  grid-auto-rows: minmax(5.5rem, auto);
+  max-height: calc(6 * 5.5rem + 5 * 0.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .item-list-compact-card {
   padding: 0.7rem 0.8rem;
 }
@@ -1961,6 +1968,13 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.snapshot-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
 }
 
 .phase-groups {
