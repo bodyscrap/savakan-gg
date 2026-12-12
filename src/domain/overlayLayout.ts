@@ -341,24 +341,24 @@ export function newOverlayComponent(
 export function newOverlayPreset(
   resolution: Pick<OverlayPreset, "width" | "height"> = { width: 1920, height: 1080 },
 ): OverlayPreset {
+  const source = builtInOverlayPreset();
+  const preset = copyOverlayPreset(source, resolution);
   const { width, height } = resolution;
-  validateOverlayResolution(width, height);
-  const scaleX = width / 1920;
-  const scaleY = height / 1080;
-  const sources: OverlaySource[] = ["redPlayerName", "redSetWins", "roundText", "blueSetWins", "bluePlayerName", "eventAlias"];
   return {
-    id: crypto.randomUUID(), name: t("新しいプリセット"), width, height,
-    visibilityControlIds: [],
-    components: sources.map((source, index) => {
-      const componentWidth = Math.max(1, [460, 100, 520, 100, 480, 640][index] * scaleX);
-      const componentHeight = Math.max(1, (index === 5 ? 60 : 100) * scaleY);
+    ...preset,
+    name: t("新しいプリセット"),
+    components: preset.components.map((component, index) => {
+      const sourceComponent = source.components[index];
+      const exactGeometry = width === source.width && height === source.height;
+      const componentWidth = Math.min(width, exactGeometry ? sourceComponent.width : component.width);
+      const componentHeight = Math.min(height, exactGeometry ? sourceComponent.height : component.height);
       return {
-        ...newOverlayComponent(overlayNumberSources.some((item) => item === source) ? "number" : "text", t(overlaySourceLabels[source])), source,
-        x: Math.min(width - componentWidth, [60, 540, 700, 1260, 1380, 640][index] * scaleX),
-        y: Math.min(height - componentHeight, (index === 5 ? 1000 : 10) * scaleY),
-        width: componentWidth, height: componentHeight,
-        fontSize: Math.max(1, (source === "roundText" || source === "eventAlias" ? 28 : 48) * Math.min(scaleX, scaleY)),
-        background: index < 2 ? "#991b1b" : index < 3 ? "#374151" : index < 5 ? "#1e40af" : "#000000",
+        ...component,
+        x: Math.max(0, Math.min(width - componentWidth, exactGeometry ? sourceComponent.x : component.x)),
+        y: Math.max(0, Math.min(height - componentHeight, exactGeometry ? sourceComponent.y : component.y)),
+        width: componentWidth,
+        height: componentHeight,
+        fontSize: exactGeometry ? sourceComponent.fontSize : component.fontSize,
       };
     }),
   };

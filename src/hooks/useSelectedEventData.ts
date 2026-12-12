@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { isDisplayableSet } from "../domain/bracketDisplay";
 import { createSetEntrantResolver, type SetSnapshot } from "../domain/bracketProgression";
 import { isConfirmedSetResult, resolveSetSlotSideLabel } from "../domain/setResultDrafts";
-import type { PlaySide, TournamentWorkspace } from "../domain/tournamentWorkspaceRepository";
+import type {
+  LocalGrandFinalResetResultMeta,
+  LocalSetResultMeta,
+  PlaySide,
+  TournamentWorkspace,
+} from "../domain/tournamentWorkspaceRepository";
+
+// Stable references keep dependent memos from recomputing on every render.
+const NO_PENDING_SET_RESULTS: LocalSetResultMeta[] = [];
+const NO_PENDING_GRAND_FINAL_RESET_RESULTS: LocalGrandFinalResetResultMeta[] = [];
 
 export function useSelectedEventData(
   workspace: TournamentWorkspace | null,
@@ -11,8 +20,9 @@ export function useSelectedEventData(
   const [eventAliasDraft, setEventAliasDraft] = useState("");
   const snapshot = workspace?.snapshot ?? null;
   const localMeta = workspace?.localMeta ?? null;
-  const pendingSetResults = localMeta?.pendingSetResults ?? [];
-  const pendingGrandFinalResetResults = localMeta?.pendingGrandFinalResetResults ?? [];
+  const pendingSetResults = localMeta?.pendingSetResults ?? NO_PENDING_SET_RESULTS;
+  const pendingGrandFinalResetResults = localMeta?.pendingGrandFinalResetResults
+    ?? NO_PENDING_GRAND_FINAL_RESET_RESULTS;
   const confirmedSetResults = pendingSetResults.filter((result) => isConfirmedSetResult(result));
   const draftSetResults = pendingSetResults.filter((result) => !isConfirmedSetResult(result));
   const confirmedGrandFinalResetResults = pendingGrandFinalResetResults.filter((result) => isConfirmedSetResult(result));

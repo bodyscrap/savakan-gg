@@ -277,7 +277,7 @@ export function useCallList({ activeTab, calls, dqRequests, senderUserId }: UseC
   useEffect(() => {
     setDisplayGroups((current) => {
       if (current.length === 0) {
-        return [...latestGroups].sort(eventGroupComparator);
+        return latestGroups.length === 0 ? current : [...latestGroups].sort(eventGroupComparator);
       }
 
       const currentKeys = new Set(current.map((item) => item.key));
@@ -291,7 +291,10 @@ export function useCallList({ activeTab, calls, dqRequests, senderUserId }: UseC
         }
       }
 
-      return next;
+      // Returning the same reference lets React skip the re-render.
+      return next.length === current.length && next.every((group, index) => group === current[index])
+        ? current
+        : next;
     });
   }, [eventGroupComparator, latestGroups, latestGroupsByKey, rebuildToken]);
 

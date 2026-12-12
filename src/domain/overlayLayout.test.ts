@@ -102,11 +102,13 @@ describe("overlay component default alpha", () => {
       expect(() => parseOverlayLayoutsFile(JSON.stringify(invalid))).toThrow();
     }
   });
-  it("defaults newly created preset components to opaque colors", () => {
-    for (const component of newOverlayPreset().components) {
-      expect(overlayColorParts(component.color).alpha).toBe(255);
-      expect(overlayColorParts(component.background).alpha).toBe(255);
-    }
+  it("starts new presets with the built-in default layout", () => {
+    const builtIn = builtInOverlayPreset();
+    const created = newOverlayPreset();
+    const withoutIds = (components: typeof builtIn.components) =>
+      components.map(({ id: _id, ...component }) => component);
+    expect(withoutIds(created.components)).toEqual(withoutIds(builtIn.components));
+    expect(created.name).not.toBe(builtIn.name);
   });
   it("preserves transparent default-layout text layers and saved alpha values", () => {
     const builtIn = builtInOverlayPreset();
@@ -127,16 +129,19 @@ describe("overlay vertical text alignment", () => {
     expect(component.verticalAlign).toBe("center");
     expect(resolveOverlayVerticalAlign(component)).toBe("center");
   });
-  it("centers new preset components while retaining default-layout positions", () => {
-    for (const component of newOverlayPreset().components) {
-      expect(component).toMatchObject({ align: "center", verticalAlign: "center" });
-    }
-    for (const component of builtInOverlayPreset().components) {
+  it("uses the default layout's vertical alignment in new presets", () => {
+    const created = newOverlayPreset();
+    const builtIn = builtInOverlayPreset();
+    for (const component of builtIn.components) {
       expect(resolveOverlayVerticalAlign(component)).toBe(
         component.frame === "plate" || component.frame === "eventAlias" ? "center" : "top",
       );
     }
+    for (const [index, component] of created.components.entries()) {
+      expect(resolveOverlayVerticalAlign(component)).toBe(resolveOverlayVerticalAlign(builtIn.components[index]));
+    }
     const value = layouts();
+    value.presets[0].components = [newOverlayComponent("text")];
     value.presets[0].components[0].align = "left";
     value.presets[0].components[0].verticalAlign = undefined;
     const restored = parseOverlayLayoutsFile(JSON.stringify(value));

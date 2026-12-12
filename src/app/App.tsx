@@ -787,7 +787,7 @@ function App() {
     stopCamera: stopDqCameraScan,
   });
 
-  const pendingDqRequests = bracketMessages.filter(isDqRequestMessage);
+  const pendingDqRequests = useMemo(() => bracketMessages.filter(isDqRequestMessage), [bracketMessages]);
   confirmedDqRequestsRef.current = async (report) => {
     const confirmedRequests = pendingDqRequests.filter((request) => isDqRequestConfirmed(request, report));
     for (const request of confirmedRequests) {
