@@ -2,7 +2,7 @@ import { t, useLanguage } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { save as saveFile } from "@tauri-apps/plugin-dialog";
+import { exportJsonFiles } from "../domain/exportFiles";
 import { CreateSnapshot } from "../components/CreateSnapshot";
 import { useLocalEventDraft } from "../hooks/useLocalEventDraft";
 import { DqRequestDialog } from "../components/DqRequestDialog";
@@ -92,7 +92,6 @@ import {
   exportTournamentShareArchive,
   importTournamentShareArchive,
   updateSetStreamStart,
-  writeSnapshotExportFile,
 } from "../domain/tournamentWorkspaceRepository";
 import { findSnapshotEventByIdentity, sameSnapshotEventKey } from "../domain/snapshotDisplay";
 import {
@@ -481,7 +480,7 @@ function App() {
     resetItemListEditor,
     editItemList,
     saveItemList,
-    removeItemList,
+    removeItemLists,
     importItemList,
   } = useItemLists({ onError: setError, onMessage: setMessage });
   const refreshLocalSnapshotEventsRef = useRef<() => Promise<void>>(async () => undefined);
@@ -1341,7 +1340,7 @@ function App() {
 
   const {
     selectLocalSnapshotEvent,
-    deleteLocalSnapshotEvent,
+    deleteLocalSnapshotEvents,
     saveSelectedEventAlias,
     updateSnapshot,
     restoreGraphFromSnapshot,
@@ -1384,25 +1383,31 @@ function App() {
   });
   selectLocalSnapshotEventRef.current = selectLocalSnapshotEvent;
 
-  async function exportShareFile(item: LocalSnapshotEventListItem) {
+  async function exportShareFiles(items: LocalSnapshotEventListItem[]) {
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const safeSlug = item.slug.replace(/^tournament\//, "").replace(/[^\w.-]+/g, "-");
-      const safeEventId = item.eventId.replace(/[^\w.-]+/g, "-");
-      const path = await saveFile({
-        title: t("スナップショットをエクスポート"),
-        defaultPath: `savakan-gg-${safeSlug}-${safeEventId}-snapshot.json`,
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!path) {
+      const result = await exportJsonFiles(t("スナップショットをエクスポート"), items.map((item) => {
+        const safeSlug = item.slug.replace(/^tournament\//, "").replace(/[^\w.-]+/g, "-");
+        const safeEventId = item.eventId.replace(/[^\w.-]+/g, "-");
+        return {
+          fileName: `savakan-gg-${safeSlug}-${safeEventId}-snapshot.json`,
+          contents: async () => JSON.stringify(await exportTournamentShareArchive(item.slug, item.eventId), null, 2),
+        };
+      }));
+      if (!result) {
         return;
       }
-
-      const archive = await exportTournamentShareArchive(item.slug, item.eventId);
-      await writeSnapshotExportFile(path, JSON.stringify(archive, null, 2));
-      setMessage(t("スナップショットをエクスポートしました: {p0} / {p1}", { p0: item.tournamentName, p1: item.eventName }));
+      if (result.error) {
+        setError(result.exportedCount > 0
+          ? t("{count} 件をエクスポートした後にエラーが発生しました: {error}", { count: result.exportedCount, error: result.error })
+          : result.error);
+      } else if (items.length === 1) {
+        setMessage(t("スナップショットをエクスポートしました: {p0} / {p1}", { p0: items[0].tournamentName, p1: items[0].eventName }));
+      } else {
+        setMessage(t("スナップショットを {count} 件エクスポートしました: {p0}", { count: result.exportedCount, p0: result.destination }));
+      }
     } catch (err) {
       setError(String(err));
     } finally {
@@ -1458,23 +1463,30 @@ function App() {
     }
   }
 
-  async function exportItemList(itemList: (typeof itemLists)[number]) {
+  async function exportItemLists(lists: typeof itemLists) {
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const safeName = itemList.name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-") || "item-list";
-      const path = await saveFile({
-        title: t("アイテムリストをエクスポート"),
-        defaultPath: `savakan-gg-${safeName}.json`,
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!path) {
+      const result = await exportJsonFiles(t("アイテムリストをエクスポート"), lists.map((itemList) => {
+        const safeName = itemList.name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-") || "item-list";
+        return {
+          fileName: `savakan-gg-${safeName}.json`,
+          contents: () => JSON.stringify(itemList, null, 2),
+        };
+      }));
+      if (!result) {
         return;
       }
-
-      await writeSnapshotExportFile(path, JSON.stringify(itemList, null, 2));
-      setMessage(t("アイテムリストをエクスポートしました: {p0}", { p0: itemList.name }));
+      if (result.error) {
+        setError(result.exportedCount > 0
+          ? t("{count} 件をエクスポートした後にエラーが発生しました: {error}", { count: result.exportedCount, error: result.error })
+          : result.error);
+      } else if (lists.length === 1) {
+        setMessage(t("アイテムリストをエクスポートしました: {p0}", { p0: lists[0].name }));
+      } else {
+        setMessage(t("アイテムリストを {count} 件エクスポートしました: {p0}", { count: result.exportedCount, p0: result.destination }));
+      }
     } catch (err) {
       setError(String(err));
     } finally {
@@ -1650,10 +1662,25 @@ function App() {
     setMessage,
   });
 
-  function deleteItemList(itemListId: string) {
-    removeItemList(itemListId);
-    removeItemListSettings(itemListId);
-    setMessage(t("アイテムリストを削除しました。"));
+  async function deleteItemLists(lists: typeof itemLists) {
+    if (lists.length === 0) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const confirmed = await window.confirm(lists.length === 1
+        ? t("「{p0}」を削除しますか？", { p0: lists[0].name })
+        : t("チェックしたアイテムリスト {count} 件を削除しますか？", { count: lists.length }));
+      if (!confirmed) {
+        return;
+      }
+      const itemListIds = lists.map((list) => list.id);
+      removeItemLists(itemListIds);
+      removeItemListSettings(itemListIds);
+      setMessage(t("アイテムリストを削除しました。"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function syncObsOverlayScoresForSet(
@@ -2816,9 +2843,9 @@ function App() {
               busy={busy}
               onRefresh={() => void refreshLocalSnapshotEvents()}
               onSelectEvent={(item) => void selectLocalSnapshotEvent(item)}
-              onDeleteEvent={(item) => void deleteLocalSnapshotEvent(item)}
+              onDeleteEvents={(items) => void deleteLocalSnapshotEvents(items)}
               onImportShareFile={(file) => void importShareFile(file)}
-              onExportShareFile={(item) => void exportShareFile(item)}
+              onExportShareFiles={(items) => void exportShareFiles(items)}
             />
           </>
         )}
@@ -3142,13 +3169,9 @@ function App() {
             onSearchInputChange={setItemListSearchInput}
             filteredItemLists={filteredItemLists}
             onEditItemList={editItemList}
-            onDeleteItemList={async (itemList) => {
-              if (await window.confirm(t("「{p0}」を削除しますか？", { p0: itemList.name }))) {
-                await deleteItemList(itemList.id);
-              }
-            }}
+            onDeleteItemLists={(lists) => void deleteItemLists(lists)}
             onImportItemList={(file) => void importItemListFile(file)}
-            onExportItemList={(itemList) => void exportItemList(itemList)}
+            onExportItemLists={(lists) => void exportItemLists(lists)}
             busy={busy}
           />
       )}

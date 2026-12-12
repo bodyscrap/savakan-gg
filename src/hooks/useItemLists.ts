@@ -149,9 +149,10 @@ export function useItemLists({ onError, onMessage }: UseItemListsOptions) {
     resetItemListEditor();
   }
 
-  function removeItemList(itemListId: string) {
-    setItemLists((current) => current.filter((list) => list.id !== itemListId));
-    if (editingItemListId === itemListId) {
+  function removeItemLists(itemListIds: string[]) {
+    const ids = new Set(itemListIds);
+    setItemLists((current) => current.filter((list) => !ids.has(list.id)));
+    if (editingItemListId && ids.has(editingItemListId)) {
       resetItemListEditor();
     }
   }
@@ -182,7 +183,7 @@ export function useItemLists({ onError, onMessage }: UseItemListsOptions) {
     resetItemListEditor,
     editItemList,
     saveItemList,
-    removeItemList,
+    removeItemLists,
     importItemList,
   };
 }

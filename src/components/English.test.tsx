@@ -510,7 +510,7 @@ describe("English component rendering", () => {
       onItemListNameChange: noop, onItemCategoryNameChange: noop, onItemListTextChange: noop,
       isEditing: false, onSave: noop, onReset: noop, onImportItemList: noop,
       searchInput: "", onSearchInputChange: noop, filteredItemLists: [],
-      onEditItemList: noop, onDeleteItemList: noop, onExportItemList: noop, busy: false,
+      onEditItemList: noop, onDeleteItemLists: noop, onExportItemLists: noop, busy: false,
     };
     const html = renderToStaticMarkup(<ItemListEditor {...props} />);
     expect(html).toContain("Item list editor");

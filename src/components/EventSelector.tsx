@@ -1,7 +1,8 @@
 import { t } from "../i18n";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { LocalSnapshotEventListItem } from "../domain/tournamentWorkspaceRepository";
 import { localSnapshotAliasLabel, localSnapshotItemKey } from "../domain/snapshotDisplay";
+import { BulkSelectionCheckbox, BulkSelectionToolbar, toggleCheckedKey } from "./BulkSelectionToolbar";
 
 export type { LocalSnapshotEventListItem } from "../domain/tournamentWorkspaceRepository";
 export { localSnapshotAliasLabel, localSnapshotItemKey } from "../domain/snapshotDisplay";
@@ -18,9 +19,9 @@ type EventSelectorProps = {
   busy: boolean;
   onRefresh: () => void;
   onSelectEvent: (item: LocalSnapshotEventListItem) => void;
-  onDeleteEvent: (item: LocalSnapshotEventListItem) => void;
+  onDeleteEvents: (items: LocalSnapshotEventListItem[]) => void;
   onImportShareFile: (file: File) => void;
-  onExportShareFile: (item: LocalSnapshotEventListItem) => void;
+  onExportShareFiles: (items: LocalSnapshotEventListItem[]) => void;
 };
 
 export function EventSelector({
@@ -35,11 +36,13 @@ export function EventSelector({
   busy,
   onRefresh,
   onSelectEvent,
-  onDeleteEvent,
+  onDeleteEvents,
   onImportShareFile,
-  onExportShareFile,
+  onExportShareFiles,
 }: EventSelectorProps) {
   const shareFileInputRef = useRef<HTMLInputElement>(null);
+  const [checkedKeys, setCheckedKeys] = useState<string[]>([]);
+  const checkedItems = filteredItems.filter((item) => checkedKeys.includes(localSnapshotItemKey(item)));
   const selectedItemKey = selectedItem ? localSnapshotItemKey(selectedItem) : "";
   const refreshButton = (
     <button type="button" className="ghost" disabled={loading} onClick={onRefresh}>
@@ -86,13 +89,29 @@ export function EventSelector({
                 id="home-snapshot-search-input"
                 type="search"
                 value={searchInput}
-                onChange={(e) => onSearchInputChange(e.currentTarget.value)}
+                onChange={(e) => {
+                  setCheckedKeys([]);
+                  onSearchInputChange(e.currentTarget.value);
+                }}
                 placeholder={t("エイリアス名 / tournament名 / event名 で検索")}
                 autoComplete="off"
               />
             </label>
             {refreshButton}
           </div>
+
+          <BulkSelectionToolbar
+            totalCount={filteredItems.length}
+            checkedCount={checkedItems.length}
+            disabled={busy}
+            onCheckAll={() => setCheckedKeys(filteredItems.map(localSnapshotItemKey))}
+            onClear={() => setCheckedKeys([])}
+          >
+            <button type="button" className="ghost tiny" disabled={busy || checkedItems.length === 0}
+              onClick={() => onExportShareFiles(checkedItems)}>{t("エクスポート")}</button>
+            <button type="button" className="ghost tiny" disabled={busy || checkedItems.length === 0}
+              onClick={() => onDeleteEvents(checkedItems)}>{deletingKey !== "" ? t("削除中...") : t("削除")}</button>
+          </BulkSelectionToolbar>
 
           {filteredItems.length === 0 ? (
             <p className="meta">{t("一致するスナップショットがありません")}</p>
@@ -101,7 +120,6 @@ export function EventSelector({
               {filteredItems.map((item) => {
                 const itemKey = localSnapshotItemKey(item);
                 const isSelected = selectedItemKey === itemKey;
-                const isDeleting = deletingKey === itemKey;
                 const selectedPhaseName = typeof item.lastSelectedPhaseName === "string"
                   ? item.lastSelectedPhaseName.trim()
                   : "";
@@ -115,29 +133,28 @@ export function EventSelector({
                 return (
                   <article className={`event-list-item item-list-compact-card${isSelected ? " selected" : ""}`} key={itemKey}>
                     <div className="event-list-head">
-                      <div>
-                        <h3>{localSnapshotAliasLabel(item)}</h3>
-                        <p className="meta">{item.origin === "local" ? t("ローカルイベント") : t("start.ggイベント")} / {new Date(item.updatedAt).toLocaleString()}</p>
+                      <div className="bulk-selection-title">
+                        <BulkSelectionCheckbox
+                          name={localSnapshotAliasLabel(item)}
+                          checked={checkedKeys.includes(itemKey)}
+                          disabled={busy}
+                          onChange={(checked) => setCheckedKeys((current) => toggleCheckedKey(current, itemKey, checked))}
+                        />
+                        <div>
+                          <h3>{localSnapshotAliasLabel(item)}</h3>
+                          <p className="meta">{item.origin === "local" ? t("ローカルイベント") : t("start.ggイベント")} / {new Date(item.updatedAt).toLocaleString()}</p>
+                        </div>
                       </div>
                       <div className="snapshot-card-actions">
                         <button
                           type="button"
                           className="ghost tiny"
-                          disabled={busy || isDeleting}
+                          disabled={busy}
                           onClick={() => {
                             onSelectedKeyChange(itemKey);
                             onSelectEvent(item);
                           }}
                         >{t("スナップショットを選択")}</button>
-                        <button type="button" className="ghost tiny" disabled={busy || isDeleting} onClick={() => onDeleteEvent(item)}>
-                          {isDeleting ? t("削除中...") : t("削除")}
-                        </button>
-                        <button
-                          type="button"
-                          className="ghost tiny"
-                          disabled={busy || isDeleting}
-                          onClick={() => onExportShareFile(item)}
-                        >{t("エクスポート")}</button>
                       </div>
                     </div>
                     <p className="meta">{t("tournament名: {value1}, event名: {value2}, 前回選択Phase/Pool: {value3}", { value1: item.tournamentName, value2: item.eventName, value3: selectedPhasePoolLabel })}</p>

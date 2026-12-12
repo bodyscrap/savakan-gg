@@ -47,6 +47,10 @@ type UseEventSnapshotMaintenanceOptions = {
   onSeedStateRefreshRequested: () => void;
 };
 
+function snapshotEventDisplayName(item: LocalSnapshotEventListItem): string {
+  return item.eventAlias && item.eventAlias.trim() !== "" ? item.eventAlias : item.eventName;
+}
+
 export function useEventSnapshotMaintenance({
   slug,
   selectedEventId,
@@ -120,52 +124,73 @@ export function useEventSnapshotMaintenance({
     }
   }
 
-  async function deleteLocalSnapshotEvent(item: LocalSnapshotEventListItem) {
-    const displayEventName = item.eventAlias && item.eventAlias.trim() !== ""
-      ? item.eventAlias
-      : item.eventName;
-    const confirmed = await window.confirm(
-      t("このローカルスナップショットを削除しますか？\n{p0} / {p1}", { p0: item.tournamentName, p1: displayEventName }),
-    );
-    if (!confirmed) {
+  async function deleteLocalSnapshotEvents(items: LocalSnapshotEventListItem[]) {
+    if (items.length === 0) {
       return;
     }
+    setBusy(true);
+    try {
+      const confirmed = await window.confirm(items.length === 1
+        ? t("このローカルスナップショットを削除しますか？\n{p0} / {p1}", { p0: items[0].tournamentName, p1: snapshotEventDisplayName(items[0]) })
+        : t("チェックしたスナップショット {count} 件を削除しますか？", { count: items.length }));
+      if (confirmed) {
+        await removeLocalSnapshotEvents(items);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    setDeletingSnapshotKey(`${item.slug}:${item.eventId}`);
+  async function removeLocalSnapshotEvents(items: LocalSnapshotEventListItem[]) {
+    setBusy(true);
     setError("");
     setMessage("");
-
+    let removedCount = 0;
+    let failure = "";
     try {
-      await removeSnapshotEvent(item.slug, item.eventId);
+      for (const item of items) {
+        setDeletingSnapshotKey(`${item.slug}:${item.eventId}`);
+        await removeSnapshotEvent(item.slug, item.eventId);
+        removedCount += 1;
+        const removedSettingKey = eventSettingKey(item.slug, item.eventId);
+        setEventMgmtSettings((current) => {
+          if (!(removedSettingKey in current)) {
+            return current;
+          }
+          const next = { ...current };
+          delete next[removedSettingKey];
+          return next;
+        });
 
-      const removedSettingKey = eventSettingKey(item.slug, item.eventId);
-      setEventMgmtSettings((current) => {
-        if (!(removedSettingKey in current)) {
-          return current;
+        if (
+          snapshot
+          && selectedEvent
+          && sameSnapshotEventKey(snapshot.slug, selectedEvent.eventId, item.slug, item.eventId)
+        ) {
+          setWorkspace(null);
+          setSelectedEventId("");
+          closeMatchDialog();
         }
-
-        const next = { ...current };
-        delete next[removedSettingKey];
-        return next;
-      });
-
-      if (
-        snapshot
-        && selectedEvent
-        && sameSnapshotEventKey(snapshot.slug, selectedEvent.eventId, item.slug, item.eventId)
-      ) {
-        setWorkspace(null);
-        setSelectedEventId("");
-        closeMatchDialog();
       }
-
-      await refreshLocalSnapshotEvents();
-      setMessage(t("削除しました: {p0} / {p1}", { p0: item.tournamentName, p1: displayEventName }));
     } catch (err) {
-      setError(String(err));
-    } finally {
-      setDeletingSnapshotKey("");
+      failure = String(err);
     }
+    try {
+      if (removedCount > 0) {
+        await refreshLocalSnapshotEvents();
+      }
+    } catch (err) {
+      failure = failure ? `${failure}\n${String(err)}` : String(err);
+    }
+    if (failure) {
+      setError(t("スナップショットを {count} 件削除しました。エラー: {error}", { count: removedCount, error: failure }));
+    } else if (items.length === 1) {
+      setMessage(t("削除しました: {p0} / {p1}", { p0: items[0].tournamentName, p1: snapshotEventDisplayName(items[0]) }));
+    } else {
+      setMessage(t("スナップショットを {count} 件削除しました。", { count: removedCount }));
+    }
+    setDeletingSnapshotKey("");
+    setBusy(false);
   }
 
   async function saveSelectedEventAlias() {
@@ -300,7 +325,7 @@ export function useEventSnapshotMaintenance({
 
   return {
     selectLocalSnapshotEvent,
-    deleteLocalSnapshotEvent,
+    deleteLocalSnapshotEvents,
     saveSelectedEventAlias,
     updateSnapshot,
     restoreGraphFromSnapshot,

@@ -8467,6 +8467,87 @@ fn write_snapshot_export_file(path: String, contents: String) -> Result<(), Stri
         .map_err(|error| format!("スナップショットの保存に失敗しました: {error}"))
 }
 
+/// 既存ファイルを上書きせず、同名がある場合は連番を付けて書き出す。
+fn write_new_json_file(
+    directory: &std::path::Path,
+    file_name: &str,
+    contents: &str,
+) -> Result<std::path::PathBuf, String> {
+    use std::io::Write;
+
+    let name = std::path::Path::new(file_name);
+    let stem = name
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.is_empty());
+    let is_json = name
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+    let (Some(stem), true, true) = (stem, is_json, name.file_name() == Some(name.as_os_str()))
+    else {
+        return Err("保存ファイル名はJSONファイル名のみを指定してください。".to_owned());
+    };
+
+    for index in 1..=999 {
+        let candidate = if index == 1 {
+            format!("{stem}.json")
+        } else {
+            format!("{stem} ({index}).json")
+        };
+        let target = directory.join(candidate);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)
+        {
+            Ok(mut file) => {
+                file.write_all(contents.as_bytes())
+                    .map_err(|error| format!("ファイルの保存に失敗しました: {error}"))?;
+                return Ok(target);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(format!("ファイルの保存に失敗しました: {error}")),
+        }
+    }
+    Err("同名のファイルが多すぎるため保存できません。".to_owned())
+}
+
+#[tauri::command]
+fn write_export_file_in_directory(
+    directory: String,
+    file_name: String,
+    contents: String,
+) -> Result<(), String> {
+    write_new_json_file(std::path::Path::new(&directory), &file_name, &contents).map(|_| ())
+}
+
+#[cfg(test)]
+mod export_file_tests {
+    use super::write_new_json_file;
+
+    #[test]
+    fn writes_into_the_directory_without_overwriting_existing_files() {
+        let directory =
+            std::env::temp_dir().join(format!("savakan-export-file-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let first = write_new_json_file(&directory, "list.json", "first").unwrap();
+        let second = write_new_json_file(&directory, "list.json", "second").unwrap();
+        assert_eq!(first, directory.join("list.json"));
+        assert_eq!(second, directory.join("list (2).json"));
+        assert_eq!(std::fs::read_to_string(first).unwrap(), "first");
+        assert_eq!(std::fs::read_to_string(second).unwrap(), "second");
+
+        for invalid in ["list.txt", "../list.json", "nested/list.json", ".json", ""] {
+            assert!(write_new_json_file(&directory, invalid, "x").is_err(), "{invalid}");
+        }
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 2);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+}
+
 #[tauri::command]
 fn write_overlay_preset_archive(path: String, archive_base64: String) -> Result<(), String> {
     let target = std::path::PathBuf::from(path);
@@ -8937,6 +9018,7 @@ pub fn run() {
             list_local_snapshot_events,
             export_tournament_share_archive,
             write_snapshot_export_file,
+            write_export_file_in_directory,
             write_overlay_preset_archive,
             import_tournament_share_archive,
             delete_local_snapshot_event,

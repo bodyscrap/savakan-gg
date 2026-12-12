@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { collectFreeTextItems, parseLinesToUniqueList, type ItemListConfig } from "../domain/itemList";
+import { BulkSelectionCheckbox, BulkSelectionToolbar, toggleCheckedKey } from "./BulkSelectionToolbar";
 
 export type FreeTextImportSource = { id: string; label: string; values: string[] };
 
@@ -18,9 +19,9 @@ type ItemListEditorProps = {
   onSearchInputChange: (value: string) => void;
   filteredItemLists: ItemListConfig[];
   onEditItemList: (itemList: ItemListConfig) => void;
-  onDeleteItemList: (itemList: ItemListConfig) => void;
+  onDeleteItemLists: (itemLists: ItemListConfig[]) => void;
   onImportItemList: (file: File) => void;
-  onExportItemList: (itemList: ItemListConfig) => void;
+  onExportItemLists: (itemLists: ItemListConfig[]) => void;
   busy: boolean;
   freeTextSources?: FreeTextImportSource[];
 };
@@ -39,14 +40,16 @@ export function ItemListEditor({
   onSearchInputChange,
   filteredItemLists,
   onEditItemList,
-  onDeleteItemList,
+  onDeleteItemLists,
   onImportItemList,
-  onExportItemList,
+  onExportItemLists,
   busy,
   freeTextSources = [],
 }: ItemListEditorProps) {
   const importFileInputRef = useRef<HTMLInputElement>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const checkedLists = filteredItemLists.filter((itemList) => checkedIds.includes(itemList.id));
 
   return (
     <>
@@ -111,11 +114,27 @@ export function ItemListEditor({
           <input
             type="search"
             value={searchInput}
-            onChange={(e) => onSearchInputChange(e.currentTarget.value)}
+            onChange={(e) => {
+              setCheckedIds([]);
+              onSearchInputChange(e.currentTarget.value);
+            }}
             placeholder={t("リスト名 / カテゴリ名 / アイテム名で検索")}
             autoComplete="off"
           />
         </div>
+
+        <BulkSelectionToolbar
+          totalCount={filteredItemLists.length}
+          checkedCount={checkedLists.length}
+          disabled={busy}
+          onCheckAll={() => setCheckedIds(filteredItemLists.map((list) => list.id))}
+          onClear={() => setCheckedIds([])}
+        >
+          <button type="button" className="ghost tiny" disabled={busy || checkedLists.length === 0}
+            onClick={() => onExportItemLists(checkedLists)}>{t("エクスポート")}</button>
+          <button type="button" className="ghost tiny" disabled={busy || checkedLists.length === 0}
+            onClick={() => onDeleteItemLists(checkedLists)}>{t("削除")}</button>
+        </BulkSelectionToolbar>
 
         {filteredItemLists.length === 0 ? (
           <p className="meta">{t("一致するリストがありません。")}</p>
@@ -128,15 +147,19 @@ export function ItemListEditor({
               return (
                 <article className="event-list-item item-list-compact-card" key={itemList.id}>
                   <div className="event-list-head">
-                    <div>
-                      <h3>{itemList.name}</h3>
-                      <p className="meta">{t("{value1} / {value2} 件", { value1: itemList.categoryName, value2: itemList.items.length })}</p>
+                    <div className="bulk-selection-title">
+                      <BulkSelectionCheckbox
+                        name={itemList.name}
+                        checked={checkedIds.includes(itemList.id)}
+                        disabled={busy}
+                        onChange={(checked) => setCheckedIds((current) => toggleCheckedKey(current, itemList.id, checked))}
+                      />
+                      <div>
+                        <h3>{itemList.name}</h3>
+                        <p className="meta">{t("{value1} / {value2} 件", { value1: itemList.categoryName, value2: itemList.items.length })}</p>
+                      </div>
                     </div>
-                    <div style={{ display: "flex", gap: "0.45rem" }}>
-                      <button type="button" className="ghost tiny" onClick={() => onEditItemList(itemList)}>{t("編集")}</button>
-                      <button type="button" className="ghost tiny" disabled={busy} onClick={() => onExportItemList(itemList)}>{t("エクスポート")}</button>
-                      <button type="button" className="ghost tiny" onClick={() => onDeleteItemList(itemList)}>{t("削除")}</button>
-                    </div>
+                    <button type="button" className="ghost tiny" onClick={() => onEditItemList(itemList)}>{t("編集")}</button>
                   </div>
 
                   {itemList.items.length > 0 ? (

@@ -72,7 +72,7 @@ describe("asynchronous snapshot confirmations", () => {
     const pending = new Promise<boolean>((resolve) => { answer = resolve; });
     vi.stubGlobal("window", { confirm: vi.fn(() => pending) });
 
-    const operation = maintenance.deleteLocalSnapshotEvent(item);
+    const operation = maintenance.deleteLocalSnapshotEvents([item]);
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Tournament / Alias"));
     expect(removeSnapshotEvent).not.toHaveBeenCalled();
     expect(options.setDeletingSnapshotKey).not.toHaveBeenCalled();
@@ -88,10 +88,45 @@ describe("asynchronous snapshot confirmations", () => {
     if (confirmed) {
       expect(removeSnapshotEvent).toHaveBeenCalledWith("test", "event");
       expect(options.setWorkspace).toHaveBeenCalledWith(null);
+      expect(options.setMessage).toHaveBeenLastCalledWith("削除しました: Tournament / Alias");
     } else {
       expect(options.setEventMgmtSettings).not.toHaveBeenCalled();
       expect(options.setMessage).not.toHaveBeenCalled();
     }
+  });
+
+  it.each([false, true])("confirms once before deleting checked snapshots (%s)", async (confirmed) => {
+    const { options, maintenance } = setup();
+    const other = { ...item, eventId: "other", eventName: "Other" };
+    vi.stubGlobal("window", { confirm: vi.fn().mockResolvedValue(confirmed) });
+
+    await maintenance.deleteLocalSnapshotEvents([item, other]);
+
+    expect(window.confirm).toHaveBeenCalledOnce();
+    expect(window.confirm).toHaveBeenCalledWith("チェックしたスナップショット 2 件を削除しますか？");
+    expect(removeSnapshotEvent).toHaveBeenCalledTimes(confirmed ? 2 : 0);
+    expect(options.refreshLocalSnapshotEvents).toHaveBeenCalledTimes(confirmed ? 1 : 0);
+    expect(options.setWorkspace).toHaveBeenCalledTimes(confirmed ? 1 : 0);
+    if (confirmed) {
+      expect(options.setMessage).toHaveBeenLastCalledWith("スナップショットを 2 件削除しました。");
+    }
+    expect(options.setBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it("refreshes successfully deleted snapshots and reports a partial failure", async () => {
+    const { options, maintenance } = setup();
+    const other = { ...item, eventId: "other" };
+    vi.stubGlobal("window", { confirm: vi.fn().mockResolvedValue(true) });
+    vi.mocked(removeSnapshotEvent).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("disk error"));
+
+    await maintenance.deleteLocalSnapshotEvents([item, other, { ...item, eventId: "third" }]);
+
+    expect(removeSnapshotEvent).toHaveBeenCalledTimes(2);
+    expect(options.setWorkspace).toHaveBeenCalledWith(null);
+    expect(options.refreshLocalSnapshotEvents).toHaveBeenCalledOnce();
+    expect(options.setError).toHaveBeenLastCalledWith("スナップショットを 1 件削除しました。エラー: Error: disk error");
+    expect(options.setMessage).not.toHaveBeenCalledWith(expect.stringContaining("削除しました"));
+    expect(options.setBusy).toHaveBeenLastCalledWith(false);
   });
 
   it("waits for the Start check before checking seeds or fetching a replacement snapshot", async () => {

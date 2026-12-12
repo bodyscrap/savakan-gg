@@ -365,6 +365,10 @@ export async function writeSnapshotExportFile(path: string, contents: string): P
   await invoke("write_snapshot_export_file", { path, contents });
 }
 
+export async function writeExportFileInDirectory(directory: string, fileName: string, contents: string): Promise<void> {
+  await invoke("write_export_file_in_directory", { directory, fileName, contents });
+}
+
 export async function importTournamentShareArchive(archiveJson: string): Promise<TournamentWorkspace> {
   return invoke<TournamentWorkspace>("import_tournament_share_archive", { archiveJson });
 }

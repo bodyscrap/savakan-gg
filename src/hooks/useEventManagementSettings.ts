@@ -381,14 +381,15 @@ export function useEventManagementSettings({
     setTotalItemMaxCount(Math.max(nextMax, totalItemMinCount));
   }
 
-  function removeItemListSettings(itemListId: string) {
-    setEventMgmtSettings((current) => removeItemListFromEventManagementSettings(current, itemListId));
-    setAppliedEventMgmtSettings((current) => removeItemListFromEventManagementSettings(current, itemListId));
-    const nextListIds = categorySlotListIds.map((id) => id === itemListId ? "" : id);
+  function removeItemListSettings(itemListIds: string[]) {
+    const ids = new Set(itemListIds);
+    setEventMgmtSettings((current) => itemListIds.reduce(removeItemListFromEventManagementSettings, current));
+    setAppliedEventMgmtSettings((current) => itemListIds.reduce(removeItemListFromEventManagementSettings, current));
+    const nextListIds = categorySlotListIds.map((id) => ids.has(id) ? "" : id);
     setCategorySlotListIds(nextListIds);
-    setCategorySlotMinCounts((current) => current.map((value, index) => nextListIds[index] === "" && categorySlotListIds[index] === itemListId ? 0 : value));
-    setCategorySlotMaxCounts((current) => current.map((value, index) => nextListIds[index] === "" && categorySlotListIds[index] === itemListId ? 0 : value));
-    setCategorySlotAllowDuplicates((current) => current.map((value, index) => nextListIds[index] === "" && categorySlotListIds[index] === itemListId ? false : value));
+    setCategorySlotMinCounts((current) => current.map((value, index) => ids.has(categorySlotListIds[index]) ? 0 : value));
+    setCategorySlotMaxCounts((current) => current.map((value, index) => ids.has(categorySlotListIds[index]) ? 0 : value));
+    setCategorySlotAllowDuplicates((current) => current.map((value, index) => ids.has(categorySlotListIds[index]) ? false : value));
   }
 
   async function saveEventManagementSetting() {
