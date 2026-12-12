@@ -2811,7 +2811,6 @@ function App() {
     >
 
         {activeTab === "create" && (
-          <>
             <CreateSnapshot
               registration={localEventDraft.registration}
               onRegistrationChange={localEventDraft.setRegistration}
@@ -2838,8 +2837,7 @@ function App() {
               senderUserId={senderProfile.senderUserId}
               canCreateLocalSnapshot={/^\d{8}$/.test(senderProfile.senderUserId.trim())}
               onCreateLocalSnapshot={(input) => void createSnapshotWithDraftConfirmation(() => createLocalEventSnapshot(input))}
-            />
-            <EventSelector
+              savedEventSelector={<EventSelector
               items={localSnapshotEvents}
               filteredItems={homeFilteredSnapshotEvents}
               loading={loadingLocalSnapshotEvents}
@@ -2856,8 +2854,8 @@ function App() {
               onDeleteEvents={(items) => void deleteLocalSnapshotEvents(items)}
               onImportShareFile={(file) => void importShareFile(file)}
               onExportShareFiles={(items) => void exportShareFiles(items)}
+            />}
             />
-          </>
         )}
 
         {activeTab === "tournament" && (

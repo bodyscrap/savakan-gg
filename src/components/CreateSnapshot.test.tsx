@@ -89,6 +89,7 @@ function snapshotElement() {
     createEventAlias="" onEventAliasChange={vi.fn()}
     canCreateSnapshot={false} onCreateSnapshot={vi.fn()}
     senderUserId="sender" canCreateLocalSnapshot onCreateLocalSnapshot={vi.fn()}
+    savedEventSelector={<section className="panel">saved event selector</section>}
   />;
 }
 
@@ -150,23 +151,35 @@ describe("snapshot creation defaults", () => {
     expect(html).toContain("参加者一覧(8 人)");
   });
 
-  it.each(["startgg", "local"] as const)("restores the saved %s creation method", (source) => {
+  it.each([
+    ["startgg", "start.gg eventの取り込み"],
+    ["local", "ローカル eventの作成"],
+    ["saved", "作成済みeventの選択"],
+  ] as const)("restores the saved %s mode", (source, label) => {
     const getItem = vi.fn(() => source);
     vi.stubGlobal("window", { localStorage: { getItem } });
     const html = renderToStaticMarkup(snapshotElement());
     expect(getItem).toHaveBeenCalledWith(storageKey);
-    expect(html).toContain(source === "local"
-      ? '<input type="radio" checked=""/> ローカルevent'
-      : '<input type="radio" checked=""/> start.ggから取り込み');
+    expect(html).toContain(`<input type="radio" checked=""/> ${label}`);
   });
 
-  it("shows the event type heading followed by the source options in both languages", () => {
+  it("shows the mode heading followed by the mode options in both languages", () => {
     const japanese = renderToStaticMarkup(snapshotElement());
-    expect(japanese).toContain('<h2>eventタイプ</h2><div class="snapshot-source-options" role="group" aria-label="eventタイプ"><label><input type="radio" checked=""/> start.ggから取り込み</label><label><input type="radio"/> ローカルevent</label></div>');
+    expect(japanese).toContain('<h2>モード選択</h2><div class="snapshot-source-options" role="group" aria-label="モード選択"><label><input type="radio" checked=""/> start.gg eventの取り込み</label><label><input type="radio"/> ローカル eventの作成</label><label><input type="radio"/> 作成済みeventの選択</label></div>');
 
     setLanguage("en");
     const english = renderToStaticMarkup(snapshotElement());
-    expect(english).toContain('<h2>Event type</h2><div class="snapshot-source-options" role="group" aria-label="Event type"><label><input type="radio" checked=""/> Import from start.gg</label><label><input type="radio"/> Local event</label></div>');
+    expect(english).toContain('<h2>Mode</h2><div class="snapshot-source-options" role="group" aria-label="Mode"><label><input type="radio" checked=""/> Import start.gg event</label><label><input type="radio"/> Create local event</label><label><input type="radio"/> Select existing event</label></div>');
+  });
+
+  it("shows the saved event selector only in its own mode", () => {
+    for (const source of ["startgg", "local", "saved"] as const) {
+      vi.mocked(React.useState).mockImplementationOnce(() => [source, vi.fn()]);
+      const html = renderToStaticMarkup(snapshotElement());
+      expect(html.includes("saved event selector")).toBe(source === "saved");
+      expect(html.includes("<h2>APIトークンの設定</h2>")).toBe(source === "startgg");
+      expect(html.includes("<h2>ローカルevent名の設定</h2>")).toBe(source === "local");
+    }
   });
 
   it("labels the start.gg snapshot import section and button in both languages", () => {
@@ -183,7 +196,7 @@ describe("snapshot creation defaults", () => {
   it("defaults to start.gg when no preference has been saved", () => {
     vi.stubGlobal("window", { localStorage: { getItem: () => null } });
     expect(renderToStaticMarkup(snapshotElement())).toContain(
-      '<input type="radio" checked=""/> start.ggから取り込み',
+      '<input type="radio" checked=""/> start.gg eventの取り込み',
     );
   });
 
@@ -219,7 +232,7 @@ describe("snapshot creation defaults", () => {
       },
     } });
     expect(renderToStaticMarkup(snapshotElement())).toContain(
-      '<input type="radio" checked=""/> start.ggから取り込み',
+      '<input type="radio" checked=""/> start.gg eventの取り込み',
     );
     expect(report).toHaveBeenCalledWith(
       mode === "invalid" ? "Invalid stored snapshot source preference." : "Unable to read the snapshot source preference.",
@@ -227,14 +240,14 @@ describe("snapshot creation defaults", () => {
     );
   });
 
-  it.each(["startgg", "local"] as const)("saves %s immediately when selected", (source) => {
+  it.each(["startgg", "local", "saved"] as const)("saves %s immediately when selected", (source) => {
     const setItem = vi.fn();
     const setSource = vi.fn();
     vi.stubGlobal("window", { localStorage: { setItem } });
     vi.mocked(React.useState).mockImplementationOnce(() => ["startgg", setSource]);
     const tree = CreateSnapshot(snapshotElement().props);
     const radios = tree.props.children[0].props.children[1].props.children;
-    radios[source === "startgg" ? 0 : 1].props.children[0].props.onChange();
+    radios[["startgg", "local", "saved"].indexOf(source)].props.children[0].props.onChange();
     expect(setSource).toHaveBeenCalledWith(source);
     expect(setItem).toHaveBeenCalledWith(storageKey, source);
   });

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type {
   CreateLocalEventSnapshotInput,
   LocalEventPhaseConfig,
@@ -60,13 +60,14 @@ type CreateSnapshotProps = {
   senderUserId: string;
   canCreateLocalSnapshot: boolean;
   onCreateLocalSnapshot: (input: CreateLocalEventSnapshotInput) => void;
+  savedEventSelector: ReactNode;
 };
 
 function createPreviewEventSearchLabel(event: TournamentEventPreviewItem): string {
   return `${event.eventName} (${event.eventId})`;
 }
 
-type SnapshotSource = "startgg" | "local";
+type SnapshotSource = "startgg" | "local" | "saved";
 const SNAPSHOT_SOURCE_STORAGE_KEY = "savakan-gg.snapshot-source.v1";
 const LOCAL_TOURNAMENT_NAME_STORAGE_KEY = "savakan-gg.local-tournament-name.v1";
 const DEFAULT_LOCAL_TOURNAMENT_NAME = "Local Tournament";
@@ -85,7 +86,7 @@ function readStoredSnapshotSource(): SnapshotSource {
   }
   try {
     const value = window.localStorage.getItem(SNAPSHOT_SOURCE_STORAGE_KEY);
-    if (value === null || value === "startgg" || value === "local") {
+    if (value === null || value === "startgg" || value === "local" || value === "saved") {
       return value ?? "startgg";
     }
     console.error("Invalid stored snapshot source preference.", value);
@@ -533,6 +534,7 @@ export function CreateSnapshot({
   senderUserId,
   canCreateLocalSnapshot,
   onCreateLocalSnapshot,
+  savedEventSelector,
 }: CreateSnapshotProps) {
   const selectedEventName = createPreview?.events.find((event) => event.eventId === createSelectedEventId)?.eventName ?? "-";
   const [source, setSource] = useState<SnapshotSource>(readStoredSnapshotSource);
@@ -548,12 +550,13 @@ export function CreateSnapshot({
   };
 
   return (
-    <div className={`create-layout${source === "local" ? " create-layout--local" : ""}`}>
+    <div className={`create-layout${source === "startgg" ? "" : " create-layout--local"}`}>
       <section className="panel create-layout-full snapshot-source">
-        <h2>{t("eventタイプ")}</h2>
-        <div className="snapshot-source-options" role="group" aria-label={t("eventタイプ")}>
-          <label><input type="radio" checked={source === "startgg"} onChange={() => changeSource("startgg")} /> {t("start.ggから取り込み")}</label>
-          <label><input type="radio" checked={source === "local"} onChange={() => changeSource("local")} /> {t("ローカルevent")}</label>
+        <h2>{t("モード選択")}</h2>
+        <div className="snapshot-source-options" role="group" aria-label={t("モード選択")}>
+          <label><input type="radio" checked={source === "startgg"} onChange={() => changeSource("startgg")} /> {t("start.gg eventの取り込み")}</label>
+          <label><input type="radio" checked={source === "local"} onChange={() => changeSource("local")} /> {t("ローカル eventの作成")}</label>
+          <label><input type="radio" checked={source === "saved"} onChange={() => changeSource("saved")} /> {t("作成済みeventの選択")}</label>
         </div>
       </section>
       {source === "startgg" ? <>
@@ -673,6 +676,7 @@ export function CreateSnapshot({
         canCreateLocalSnapshot={canCreateLocalSnapshot}
         onCreateLocalSnapshot={onCreateLocalSnapshot}
       />
+      {source === "saved" ? savedEventSelector : null}
     </div>
   );
 }
