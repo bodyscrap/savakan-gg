@@ -154,14 +154,34 @@ describe("snapshot creation defaults", () => {
     const html = renderToStaticMarkup(snapshotElement());
     expect(getItem).toHaveBeenCalledWith(storageKey);
     expect(html).toContain(source === "local"
-      ? '<input type="radio" checked=""/> ローカルeventを作成する'
-      : '<input type="radio" checked=""/> start.ggからeventを取り込む');
+      ? '<input type="radio" checked=""/> ローカルevent'
+      : '<input type="radio" checked=""/> start.ggから取り込み');
+  });
+
+  it("shows the event type heading followed by the source options in both languages", () => {
+    const japanese = renderToStaticMarkup(snapshotElement());
+    expect(japanese).toContain('<h2>eventタイプ</h2><div class="snapshot-source-options" role="group" aria-label="eventタイプ"><label><input type="radio" checked=""/> start.ggから取り込み</label><label><input type="radio"/> ローカルevent</label></div>');
+
+    setLanguage("en");
+    const english = renderToStaticMarkup(snapshotElement());
+    expect(english).toContain('<h2>Event type</h2><div class="snapshot-source-options" role="group" aria-label="Event type"><label><input type="radio" checked=""/> Import from start.gg</label><label><input type="radio"/> Local event</label></div>');
+  });
+
+  it("labels the start.gg snapshot import section and button in both languages", () => {
+    const japanese = renderToStaticMarkup(snapshotElement());
+    expect(japanese).toContain("<h2>スナップショットの取り込み</h2>");
+    expect(japanese).toContain('<button type="button" disabled="">取り込み</button>');
+
+    setLanguage("en");
+    const english = renderToStaticMarkup(snapshotElement());
+    expect(english).toContain("<h2>Import snapshot</h2>");
+    expect(english).toContain('<button type="button" disabled="">Import</button>');
   });
 
   it("defaults to start.gg when no preference has been saved", () => {
     vi.stubGlobal("window", { localStorage: { getItem: () => null } });
     expect(renderToStaticMarkup(snapshotElement())).toContain(
-      '<input type="radio" checked=""/> start.ggからeventを取り込む',
+      '<input type="radio" checked=""/> start.ggから取り込み',
     );
   });
 
@@ -197,7 +217,7 @@ describe("snapshot creation defaults", () => {
       },
     } });
     expect(renderToStaticMarkup(snapshotElement())).toContain(
-      '<input type="radio" checked=""/> start.ggからeventを取り込む',
+      '<input type="radio" checked=""/> start.ggから取り込み',
     );
     expect(report).toHaveBeenCalledWith(
       mode === "invalid" ? "Invalid stored snapshot source preference." : "Unable to read the snapshot source preference.",

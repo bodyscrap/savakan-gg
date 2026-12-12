@@ -508,8 +508,8 @@ describe("English component rendering", () => {
     const props: ComponentProps<typeof ItemListEditor> = {
       itemListName: "設定", itemCategoryName: "キャラクター", itemListText: "参加者のアイテム",
       onItemListNameChange: noop, onItemCategoryNameChange: noop, onItemListTextChange: noop,
-      isEditing: false, onSave: noop, onReset: noop, onImportItemList: noop,
-      searchInput: "", onSearchInputChange: noop, filteredItemLists: [],
+      editingItemListId: null, onSave: () => true, onReset: noop, onImportItemList: noop,
+      searchInput: "", onSearchInputChange: noop, itemLists: [], filteredItemLists: [],
       onEditItemList: noop, onDeleteItemLists: noop, onExportItemLists: noop, busy: false,
     };
     const html = renderToStaticMarkup(<ItemListEditor {...props} />);

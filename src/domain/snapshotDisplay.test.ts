@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocalSnapshotEventListItem } from "./tournamentWorkspaceRepository";
-import { formatDefaultSnapshotName, localSnapshotAliasLabel, resolveSelectedSnapshotName } from "./snapshotDisplay";
+import { filterLocalSnapshotEvents, formatDefaultSnapshotName, localSnapshotAliasLabel, resolveSelectedSnapshotName } from "./snapshotDisplay";
 
 const snapshotItem: LocalSnapshotEventListItem = {
   tournamentId: "tournament-1",
@@ -34,5 +34,25 @@ describe("snapshot display names", () => {
   it("prefers a non-empty alias", () => {
     expect(localSnapshotAliasLabel({ ...snapshotItem, eventAlias: "Weekly Finals" }))
       .toBe("Weekly Finals");
+  });
+});
+
+describe("snapshot list filtering", () => {
+  const startgg = { ...snapshotItem, eventId: "startgg", eventAlias: "Weekly", origin: "startgg" as const };
+  const legacy = { ...snapshotItem, eventId: "legacy", eventAlias: "Legacy" };
+  const local = { ...snapshotItem, eventId: "local", eventAlias: "Weekly Local", origin: "local" as const };
+  const items = [startgg, legacy, local];
+
+  it("narrows the list by origin and treats snapshots without an origin as start.gg events", () => {
+    expect(filterLocalSnapshotEvents(items, "")).toEqual(items);
+    expect(filterLocalSnapshotEvents(items, "", "all")).toEqual(items);
+    expect(filterLocalSnapshotEvents(items, "", "startgg")).toEqual([startgg, legacy]);
+    expect(filterLocalSnapshotEvents(items, "", "local")).toEqual([local]);
+  });
+
+  it("combines the origin filter with the text search", () => {
+    expect(filterLocalSnapshotEvents(items, " weekly ", "all")).toEqual([startgg, local]);
+    expect(filterLocalSnapshotEvents(items, "weekly", "startgg")).toEqual([startgg]);
+    expect(filterLocalSnapshotEvents(items, "legacy", "local")).toEqual([]);
   });
 });

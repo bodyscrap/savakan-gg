@@ -549,11 +549,11 @@ export function CreateSnapshot({
 
   return (
     <div className={`create-layout${source === "local" ? " create-layout--local" : ""}`}>
-      <section className="panel create-layout-full">
-        <h2>{t("イベントの作成方法")}</h2>
-        <div className="snapshot-source-options" role="group" aria-label={t("イベントの作成方法")}>
-          <label><input type="radio" checked={source === "startgg"} onChange={() => changeSource("startgg")} /> {t("start.ggからeventを取り込む")}</label>
-          <label><input type="radio" checked={source === "local"} onChange={() => changeSource("local")} /> {t("ローカルeventを作成する")}</label>
+      <section className="panel create-layout-full snapshot-source">
+        <h2>{t("eventタイプ")}</h2>
+        <div className="snapshot-source-options" role="group" aria-label={t("eventタイプ")}>
+          <label><input type="radio" checked={source === "startgg"} onChange={() => changeSource("startgg")} /> {t("start.ggから取り込み")}</label>
+          <label><input type="radio" checked={source === "local"} onChange={() => changeSource("local")} /> {t("ローカルevent")}</label>
         </div>
       </section>
       {source === "startgg" ? <>
@@ -645,7 +645,7 @@ export function CreateSnapshot({
       </section>
 
       <section className="panel create-layout-full">
-        <h2>{t("選択eventのスナップショット作成")}</h2>
+        <h2>{t("スナップショットの取り込み")}</h2>
         <div className="form" style={{ display: "flex", alignItems: "end", flexWrap: "wrap", marginTop: "0.8rem" }}>
           <label htmlFor="create-event-alias" style={{ display: "grid", gap: "0.3rem", flex: "1 1 18rem" }}>
             <span style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem", flexWrap: "wrap" }}>
@@ -659,7 +659,7 @@ export function CreateSnapshot({
               placeholder={t("アプリ内表示用のevent alias")}
             />
           </label>
-          <button type="button" disabled={createBusy || !canCreateSnapshot} onClick={onCreateSnapshot}>{t("スナップショット作成")}</button>
+          <button type="button" disabled={createBusy || !canCreateSnapshot} onClick={onCreateSnapshot}>{t("取り込み")}</button>
         </div>
       </section>
       </> : null}

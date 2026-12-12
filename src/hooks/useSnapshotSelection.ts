@@ -6,6 +6,7 @@ import {
   findSelectedLocalSnapshotEvent,
   findSnapshotEventByIdentity,
   resolveSelectedSnapshotName,
+  type SnapshotOriginFilter,
 } from "../domain/snapshotDisplay";
 import type { LocalSnapshotEventListItem, TournamentSnapshot, TournamentWorkspace } from "../domain/tournamentWorkspaceRepository";
 import type { EventLocalMeta } from "./useTournamentWorkspace";
@@ -33,6 +34,7 @@ export function useSnapshotSelectionView({
 }: UseSnapshotSelectionViewOptions) {
   const language = useLanguage();
   const [homeSnapshotSearchInput, setHomeSnapshotSearchInput] = useState("");
+  const [homeSnapshotOriginFilter, setHomeSnapshotOriginFilter] = useState<SnapshotOriginFilter>("all");
   const [homeSelectedSnapshotKey, setHomeSelectedSnapshotKey] = useState("");
 
   const selectedSummaryName = useMemo(() => {
@@ -64,8 +66,8 @@ export function useSnapshotSelectionView({
   }, [localSnapshotEvents, selectedEvent, selectedEventId, snapshot]);
 
   const homeFilteredSnapshotEvents = useMemo(() => {
-    return filterLocalSnapshotEvents(localSnapshotEvents, homeSnapshotSearchInput);
-  }, [homeSnapshotSearchInput, localSnapshotEvents]);
+    return filterLocalSnapshotEvents(localSnapshotEvents, homeSnapshotSearchInput, homeSnapshotOriginFilter);
+  }, [homeSnapshotOriginFilter, homeSnapshotSearchInput, localSnapshotEvents]);
 
   const homeSelectedSnapshotItem = useMemo(() => {
     return findSelectedLocalSnapshotEvent(homeFilteredSnapshotEvents, homeSelectedSnapshotKey);
@@ -97,6 +99,8 @@ export function useSnapshotSelectionView({
   return {
     homeSnapshotSearchInput,
     setHomeSnapshotSearchInput,
+    homeSnapshotOriginFilter,
+    setHomeSnapshotOriginFilter,
     homeSelectedSnapshotKey,
     setHomeSelectedSnapshotKey,
     homeFilteredSnapshotEvents,

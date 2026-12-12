@@ -122,7 +122,7 @@ export function useItemLists({ onError, onMessage }: UseItemListsOptions) {
     const categoryName = itemCategoryName.trim();
     if (name === "" || categoryName === "") {
       onError(t("アイテムリスト名とカテゴリ名を入力してください。"));
-      return;
+      return false;
     }
 
     const items = parseLinesToUniqueList(itemListText);
@@ -136,7 +136,7 @@ export function useItemLists({ onError, onMessage }: UseItemListsOptions) {
       );
       onMessage(t("アイテムリストを更新しました。"));
       resetItemListEditor();
-      return;
+      return true;
     }
 
     setItemLists((current) => [...current, {
@@ -147,6 +147,7 @@ export function useItemLists({ onError, onMessage }: UseItemListsOptions) {
     }]);
     onMessage(t("アイテムリストを作成しました。"));
     resetItemListEditor();
+    return true;
   }
 
   function removeItemLists(itemListIds: string[]) {

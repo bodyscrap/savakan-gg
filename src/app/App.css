@@ -1348,44 +1348,153 @@ button:disabled {
   gap: 0.5rem;
 }
 
+.snapshot-browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
 .snapshot-card-list {
-  grid-auto-rows: minmax(5.5rem, auto);
+  margin-top: 0;
   max-height: calc(6 * 5.5rem + 5 * 0.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.item-list-compact-card {
-  padding: 0.7rem 0.8rem;
-}
-
-.item-list-preview {
-  margin-top: 0.5rem;
+.snapshot-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  line-height: 1.6;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.8rem;
+}
+
+.snapshot-card > * {
+  flex: 0 0 auto;
+}
+
+.snapshot-card .bulk-selection-checkbox {
+  margin: 0;
+}
+
+.snapshot-card .snapshot-card-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.7rem 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
-  max-height: 2.7rem;
-  overflow: hidden;
+  font-size: 0.97rem;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.item-list-preview-item {
-  display: inline-block;
-  max-width: 100%;
+.snapshot-card .snapshot-card-name:hover {
+  color: #1d4ed8;
+}
+
+.snapshot-preview {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 0.75rem;
+}
+
+.snapshot-origin-badge {
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 800;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.item-list-preview-item:not(:last-child)::after {
-  content: ",";
-  margin-left: 0.15rem;
+.snapshot-origin-badge.startgg {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
 }
 
-.item-list-preview-more {
+.snapshot-origin-badge.local {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #14532d;
+}
+
+.snapshot-origin-filter {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+}
+
+.snapshot-origin-filter button[aria-pressed="true"] {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.snapshot-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.snapshot-preview-head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.snapshot-preview-head button {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.84rem;
+}
+
+.snapshot-preview-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.75rem;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.snapshot-preview-details dt {
   color: var(--muted);
-  white-space: nowrap;
+}
+
+.snapshot-preview-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-list-editor {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.item-list-editor--preview,
+.item-list-editor--preview input,
+.item-list-editor--preview textarea {
+  background: #f1f5f9;
+}
+
+.item-list-editor-head {
+  justify-content: flex-end;
+}
+
+.item-list-card-name {
+  flex-wrap: wrap;
 }
 
 .owned-tournament-list {
@@ -1425,6 +1534,17 @@ button:disabled {
 .create-layout--local .create-layout-half,
 .create-layout--local .create-layout-full {
   grid-column: 1;
+}
+
+.snapshot-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+}
+
+.snapshot-source h2 {
+  margin: 0;
 }
 
 .snapshot-source-options {
@@ -1954,11 +2074,6 @@ button:disabled {
   min-width: 0;
 }
 
-.home-selector-grid > button {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-
 .home-detail-card {
   margin-top: 0.7rem;
 }
@@ -1968,13 +2083,6 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.snapshot-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.45rem;
 }
 
 .bulk-selection-toolbar {
@@ -1987,6 +2095,14 @@ button:disabled {
 
 .bulk-selection-toolbar .meta {
   margin: 0 0 0 0.35rem;
+}
+
+.bulk-selection-toolbar-trailing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-left: auto;
 }
 
 .bulk-selection-title {
@@ -4418,11 +4534,6 @@ li {
     grid-template-columns: 1fr;
   }
 
-  .snapshot-source-options {
-    display: grid;
-    gap: 0.55rem;
-  }
-
   .form.sender-profile-form {
     grid-template-columns: 1fr;
   }
@@ -4464,7 +4575,8 @@ li {
     grid-template-columns: 1fr;
   }
 
-  .users-grid-panel {
+  .users-grid-panel,
+  .snapshot-browser {
     grid-template-columns: 1fr;
   }
 

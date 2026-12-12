@@ -32,3 +32,27 @@ it("removes all selected lists and clears the editor only when its list is remov
   expect(setters[0].mock.calls[0][0](lists)).toEqual([lists[1], lists[2]]);
   expect(setters[2]).not.toHaveBeenCalled();
 });
+
+it.each([
+  { name: "", expected: false },
+  { name: "Updated", expected: true },
+])("reports whether an edited list was saved for name $name", ({ name, expected }) => {
+  const setters = Array.from({ length: 7 }, () => vi.fn());
+  const list = { id: "a", name: "A", categoryName: "Game", items: [] };
+  const values = [[list], true, "a", name, "Game", "item", ""];
+  for (const [index, value] of values.entries()) {
+    vi.mocked(React.useState).mockReturnValueOnce([value, setters[index]]);
+  }
+  vi.mocked(React.useMemo).mockImplementation((factory) => factory());
+  vi.mocked(React.useEffect).mockImplementation(() => {});
+  const onError = vi.fn();
+  const result = useItemLists({ onError, onMessage: vi.fn() });
+
+  expect(result.saveItemList()).toBe(expected);
+  if (expected) {
+    expect(setters[0].mock.calls[0][0]([list])).toEqual([{ ...list, name: "Updated", items: ["item"] }]);
+  } else {
+    expect(onError).toHaveBeenCalled();
+    expect(setters[0]).not.toHaveBeenCalled();
+  }
+});

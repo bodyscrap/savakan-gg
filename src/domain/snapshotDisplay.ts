@@ -5,6 +5,12 @@ export function localSnapshotItemKey(item: LocalSnapshotEventListItem): string {
   return `${item.slug}:${item.eventId}`;
 }
 
+export type SnapshotOriginFilter = "all" | "startgg" | "local";
+
+export function localSnapshotOrigin(item: LocalSnapshotEventListItem): "startgg" | "local" {
+  return item.origin === "local" ? "local" : "startgg";
+}
+
 export function formatDefaultSnapshotName(tournamentName: string, eventName: string): string {
   return [tournamentName.trim(), eventName.trim()].filter(Boolean).join(" / ");
 }
@@ -76,13 +82,17 @@ export function resolveSelectedSnapshotName(
 export function filterLocalSnapshotEvents(
   items: LocalSnapshotEventListItem[],
   searchInput: string,
+  originFilter: SnapshotOriginFilter = "all",
 ): LocalSnapshotEventListItem[] {
+  const candidates = originFilter === "all"
+    ? items
+    : items.filter((item) => localSnapshotOrigin(item) === originFilter);
   const normalizedQuery = searchInput.trim().toLocaleLowerCase();
   if (normalizedQuery === "") {
-    return items;
+    return candidates;
   }
 
-  return items.filter((item) =>
+  return candidates.filter((item) =>
     localSnapshotAliasLabel(item).toLocaleLowerCase().includes(normalizedQuery)
     || item.tournamentName.toLocaleLowerCase().includes(normalizedQuery)
     || item.eventName.toLocaleLowerCase().includes(normalizedQuery)

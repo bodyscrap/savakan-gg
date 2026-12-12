@@ -1253,6 +1253,8 @@ function App() {
   const {
     homeSnapshotSearchInput,
     setHomeSnapshotSearchInput,
+    homeSnapshotOriginFilter,
+    setHomeSnapshotOriginFilter,
     setHomeSelectedSnapshotKey,
     homeFilteredSnapshotEvents,
     homeSelectedSnapshotItem,
@@ -2837,6 +2839,8 @@ function App() {
               loading={loadingLocalSnapshotEvents}
               searchInput={homeSnapshotSearchInput}
               onSearchInputChange={setHomeSnapshotSearchInput}
+              originFilter={homeSnapshotOriginFilter}
+              onOriginFilterChange={setHomeSnapshotOriginFilter}
               selectedItem={homeSelectedSnapshotItem}
               onSelectedKeyChange={setHomeSelectedSnapshotKey}
               deletingKey={deletingSnapshotKey}
@@ -3162,11 +3166,12 @@ function App() {
             onItemCategoryNameChange={setItemCategoryName}
             itemListText={itemListText}
             onItemListTextChange={setItemListText}
-            isEditing={editingItemListId !== null}
+            editingItemListId={editingItemListId}
             onSave={saveItemList}
             onReset={resetItemListEditor}
             searchInput={itemListSearchInput}
             onSearchInputChange={setItemListSearchInput}
+            itemLists={itemLists}
             filteredItemLists={filteredItemLists}
             onEditItemList={editItemList}
             onDeleteItemLists={(lists) => void deleteItemLists(lists)}

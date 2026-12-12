@@ -24,12 +24,13 @@ export function BulkSelectionCheckbox({ name, checked, disabled, onChange }: {
   );
 }
 
-export function BulkSelectionToolbar({ totalCount, checkedCount, disabled, onCheckAll, onClear, children }: {
+export function BulkSelectionToolbar({ totalCount, checkedCount, disabled, onCheckAll, onClear, trailing, children }: {
   totalCount: number;
   checkedCount: number;
   disabled: boolean;
   onCheckAll: () => void;
   onClear: () => void;
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -38,6 +39,7 @@ export function BulkSelectionToolbar({ totalCount, checkedCount, disabled, onChe
       <button type="button" className="ghost tiny" disabled={disabled || checkedCount === 0} onClick={onClear}>{t("全解除")}</button>
       <span className="meta">{t("チェックした {count} 件:", { count: checkedCount })}</span>
       {children}
+      {trailing && <div className="bulk-selection-toolbar-trailing">{trailing}</div>}
     </div>
   );
 }

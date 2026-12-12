@@ -5,7 +5,10 @@ import { BulkSelectionCheckbox, BulkSelectionToolbar } from "./BulkSelectionTool
 import { FreeTextImportDialog, ItemListEditor } from "./ItemListEditor";
 
 vi.mock("react", { spy: true });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const sources = [
   { id: "event:0", label: "Event / カテゴリ1", values: ["Alpha / Beta", "Alpha / Beta", "Gamma"] },
@@ -18,13 +21,17 @@ type TestElement = React.ReactElement<{
   onCheckAll?: () => void;
   onClear?: () => void;
   onChange?: (checked: boolean) => void;
+  trailing?: React.ReactNode;
 }>;
 
 function collectElements(node: React.ReactNode, type: unknown): TestElement[] {
   if (Array.isArray(node)) return node.flatMap((child) => collectElements(child, type));
   if (!React.isValidElement(node)) return [];
   const element = node as TestElement;
-  const children = collectElements(element.props.children, type);
+  const children = [
+    ...collectElements(element.props.children, type),
+    ...collectElements(element.props.trailing, type),
+  ];
   return element.type === type ? [element, ...children] : children;
 }
 
@@ -82,22 +89,61 @@ describe("free text import dialog", () => {
     expect(onImport).not.toHaveBeenCalled();
   });
 
-  it("merges imported entries into the editor without saving a list", () => {
-    vi.mocked(React.useState).mockImplementationOnce(() => [true, vi.fn()]);
+  it.each([true, false])("imports into a new draft only when discarding changes is %s", async (confirmed) => {
+    const close = vi.fn();
+    const setPreview = vi.fn();
+    vi.stubGlobal("window", { confirm: vi.fn(() => confirmed) });
+    vi.mocked(React.useState).mockImplementationOnce(() => [true, close]);
     vi.mocked(React.useState).mockImplementationOnce(() => [[], vi.fn()]);
+    vi.mocked(React.useState).mockImplementationOnce(() => ["saved", setPreview]);
     vi.mocked(React.useRef).mockReturnValue({ current: null });
     const change = vi.fn();
     const save = vi.fn();
+    const reset = vi.fn();
+    const noop = vi.fn();
+    const tree = ItemListEditor({
+      itemListName: "Draft", onItemListNameChange: noop, itemCategoryName: "", onItemCategoryNameChange: noop,
+      itemListText: "Existing", onItemListTextChange: change, editingItemListId: "saved", onSave: save, onReset: reset,
+      searchInput: "", onSearchInputChange: noop, itemLists: [{ id: "saved", name: "Saved", categoryName: "Game", items: [] }], filteredItemLists: [], onEditItemList: noop,
+      onDeleteItemLists: noop, onImportItemList: noop, onExportItemLists: noop, busy: false, freeTextSources: sources,
+    });
+    await tree.props.children[1].props.onImport(["Alpha", "Beta", "Alpha"]);
+    if (confirmed) {
+      expect(reset).toHaveBeenCalledOnce();
+      expect(change).toHaveBeenCalledWith("Alpha\nBeta");
+      expect(setPreview).toHaveBeenCalledWith(null);
+      expect(close).toHaveBeenCalledWith(false);
+    } else {
+      expect(reset).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
+      expect(setPreview).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    }
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("starts a new draft from a preview without prompting when there are no changes", async () => {
+    const confirm = vi.fn();
+    vi.stubGlobal("window", { confirm });
+    const setPreview = vi.fn();
+    vi.mocked(React.useState).mockImplementationOnce(() => [true, vi.fn()]);
+    vi.mocked(React.useState).mockImplementationOnce(() => [[], vi.fn()]);
+    vi.mocked(React.useState).mockImplementationOnce(() => ["saved", setPreview]);
+    vi.mocked(React.useRef).mockReturnValue({ current: null });
+    const reset = vi.fn();
+    const change = vi.fn();
     const noop = vi.fn();
     const tree = ItemListEditor({
       itemListName: "", onItemListNameChange: noop, itemCategoryName: "", onItemCategoryNameChange: noop,
-      itemListText: "Existing\nAlpha", onItemListTextChange: change, isEditing: false, onSave: save, onReset: noop,
-      searchInput: "", onSearchInputChange: noop, filteredItemLists: [], onEditItemList: noop,
-      onDeleteItemLists: noop, onImportItemList: noop, onExportItemLists: noop, busy: false, freeTextSources: sources,
+      itemListText: "", onItemListTextChange: change, editingItemListId: null, onSave: () => true, onReset: reset,
+      searchInput: "", onSearchInputChange: noop, itemLists: [{ id: "saved", name: "Saved", categoryName: "Game", items: ["Old"] }],
+      filteredItemLists: [], onEditItemList: noop, onDeleteItemLists: noop, onImportItemList: noop, onExportItemLists: noop, busy: false,
     });
-    tree.props.children[2].props.onImport(["Alpha", "Beta"]);
-    expect(change).toHaveBeenCalledWith("Existing\nAlpha\nBeta");
-    expect(save).not.toHaveBeenCalled();
+    await tree.props.children[1].props.onImport(["New"]);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(reset).toHaveBeenCalledOnce();
+    expect(change).toHaveBeenCalledWith("New");
+    expect(setPreview).toHaveBeenCalledWith(null);
   });
 });
 
@@ -107,8 +153,9 @@ describe("item list bulk selection", () => {
     { id: "b", name: "B", categoryName: "Game", items: ["Two"] },
   ];
 
-  function editor(checkedIds: string[], busy = false) {
+  function editor(checkedIds: string[], busy = false, previewId: string | null = null, overrides: Partial<Parameters<typeof ItemListEditor>[0]> = {}) {
     const setChecked = vi.fn();
+    const setPreview = vi.fn();
     const noop = vi.fn();
     const onEditItemList = vi.fn();
     const onDeleteItemLists = vi.fn();
@@ -116,27 +163,111 @@ describe("item list bulk selection", () => {
     vi.mocked(React.useRef).mockReturnValue({ current: null });
     vi.mocked(React.useState).mockImplementationOnce(() => [false, vi.fn()]);
     vi.mocked(React.useState).mockImplementationOnce(() => [checkedIds, setChecked]);
+    vi.mocked(React.useState).mockImplementationOnce(() => [previewId, setPreview]);
     const tree = ItemListEditor({
       itemListName: "", onItemListNameChange: noop, itemCategoryName: "", onItemCategoryNameChange: noop,
-      itemListText: "", onItemListTextChange: noop, isEditing: false, onSave: noop, onReset: noop,
-      searchInput: "", onSearchInputChange: noop, filteredItemLists: lists, onEditItemList,
+      itemListText: "", onItemListTextChange: noop, editingItemListId: null, onSave: () => true, onReset: noop,
+      searchInput: "", onSearchInputChange: noop, itemLists: lists, filteredItemLists: lists, onEditItemList,
       onDeleteItemLists, onImportItemList: noop, onExportItemLists, busy,
+      ...overrides,
     });
     return {
       tree, html: renderToStaticMarkup(tree), buttons: collectElements(tree, "button"),
-      setChecked, onEditItemList, onDeleteItemLists, onExportItemLists,
+      setChecked, setPreview, onEditItemList, onDeleteItemLists, onExportItemLists,
     };
   }
 
-  it("keeps only the edit action on each card behind an unlabeled leading checkbox", () => {
-    const { html, buttons, onEditItemList } = editor([]);
+  it("previews a clicked list without entering edit mode", () => {
+    const { html, buttons, setPreview, onEditItemList } = editor([]);
     const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
-    expect(card).toMatch(/<input type="checkbox" class="bulk-selection-checkbox" aria-label="A を一括処理の対象にする"\/><div><h3>A<\/h3>/);
-    expect(card.match(/<button[^>]*>([^<]*)<\/button>/g)).toEqual(['<button type="button" class="ghost tiny">編集</button>']);
+    expect(card).toMatch(/<input type="checkbox" class="bulk-selection-checkbox" aria-label="A を一括処理の対象にする"\/><button type="button" class="snapshot-card-name item-list-card-name" aria-pressed="false">/);
     expect(card).not.toContain("<label");
+    const cardButtons = buttons.filter((button) => Array.isArray(button.props.children) && button.props.children[0]?.props?.children === "B");
+    cardButtons[0].props.onClick?.();
+    expect(setPreview).toHaveBeenCalledWith("b");
+    expect(onEditItemList).not.toHaveBeenCalled();
+  });
 
-    buttons.filter((button) => button.props.children === "編集")[1].props.onClick?.();
+  it("shows all selected list contents read-only and enters edit only on request", async () => {
+    const { html, buttons, onEditItemList, setPreview } = editor([], false, "b");
+    expect(html).toContain('class="event-list-item snapshot-card selected"');
+    expect(html).toContain('class="item-list-editor item-list-editor--preview"');
+    expect(html).toContain('readOnly="" aria-label="リスト名"');
+    expect(html).toContain('readOnly="" aria-label="アイテム"');
+    expect(html).toContain(">Two</textarea>");
+    await buttons.find((button) => button.props.children === "編集")?.props.onClick?.();
     expect(onEditItemList).toHaveBeenCalledWith(lists[1]);
+    expect(setPreview).toHaveBeenCalledWith(null);
+  });
+
+  it("discards a new-list draft when a saved list is previewed", () => {
+    const onReset = vi.fn();
+    const { buttons, setPreview } = editor([], false, null, {
+      itemListName: "Draft",
+      itemListText: "Unfinished",
+      onReset,
+    });
+    buttons.find((button) => Array.isArray(button.props.children) && button.props.children[0]?.props?.children === "B")?.props.onClick?.();
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(setPreview).toHaveBeenCalledWith("b");
+  });
+
+  it("keeps an existing list's edit draft when previewing another list", () => {
+    const onReset = vi.fn();
+    const { buttons, setPreview } = editor([], false, null, {
+      editingItemListId: "a",
+      itemListName: "Unsaved",
+      onReset,
+    });
+    buttons.find((button) => Array.isArray(button.props.children) && button.props.children[0]?.props?.children === "B")?.props.onClick?.();
+    expect(onReset).not.toHaveBeenCalled();
+    expect(setPreview).toHaveBeenCalledWith("b");
+  });
+
+  it("confirms before replacing an existing list's edit draft", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("window", { confirm });
+    const onReset = vi.fn();
+    const { html, buttons, setPreview, onEditItemList } = editor([], false, "b", {
+      itemListName: "Draft",
+      editingItemListId: "a",
+      onReset,
+    });
+    expect(html).not.toContain("下書きに戻る");
+    await buttons.find((button) => button.props.children === "編集")?.props.onClick?.();
+    await buttons.find((button) => button.props.children === "新規作成")?.props.onClick?.();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(onEditItemList).not.toHaveBeenCalled();
+    expect(onReset).not.toHaveBeenCalled();
+    expect(setPreview).not.toHaveBeenCalled();
+  });
+
+  it("resumes the selected list's existing draft without overwriting it", async () => {
+    const { buttons, onEditItemList, setPreview } = editor([], false, "b", {
+      editingItemListId: "b",
+      itemListName: "Unsaved name",
+    });
+    await buttons.find((button) => button.props.children === "編集")?.props.onClick?.();
+    expect(onEditItemList).not.toHaveBeenCalled();
+    expect(setPreview).toHaveBeenCalledWith(null);
+  });
+
+  it("returns to the updated list preview only after a successful save", () => {
+    const failed = editor([], false, null, { editingItemListId: "a", onSave: () => false });
+    failed.buttons.find((button) => button.props.children === "保存")?.props.onClick?.();
+    expect(failed.setPreview).not.toHaveBeenCalled();
+
+    const saved = editor([], false, null, { editingItemListId: "a", onSave: () => true });
+    saved.buttons.find((button) => button.props.children === "保存")?.props.onClick?.();
+    expect(saved.setPreview).toHaveBeenCalledWith("a");
+  });
+
+  it.each([null, "a"])("uses the save button for editing state %s", (editingItemListId) => {
+    const onSave = vi.fn(() => true);
+    const { html, buttons } = editor([], false, null, { editingItemListId, onSave });
+    expect(html).toContain('>保存</button>');
+    buttons.find((button) => button.props.children === "保存")?.props.onClick?.();
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
   it("applies bulk actions outside the list to checked results only", () => {
@@ -156,6 +287,14 @@ describe("item list bulk selection", () => {
     collectElements(tree, BulkSelectionCheckbox)[0].props.onChange?.(false);
     const update = setChecked.mock.lastCall?.[0] as (current: string[]) => string[];
     expect(update(["a", "b"])).toEqual(["b"]);
+  });
+
+  it.each([null, "b"])("places all import and new-list actions at the end of the toolbar with preview %s", (previewId) => {
+    const { html } = editor([], false, previewId);
+    const toolbar = html.slice(html.indexOf('<div class="bulk-selection-toolbar"'), html.indexOf('<div class="snapshot-browser"'));
+    expect(toolbar).toMatch(/削除<\/button><div class="bulk-selection-toolbar-trailing"><button[^>]*>インポート<\/button><input[^>]*\/><button[^>]*>自由記入を取り込み<\/button><button[^>]*>新規作成<\/button><\/div>/);
+    expect(html.match(/>新規作成<\/button>/g)).toHaveLength(1);
+    expect(html).not.toContain("<h3>アイテムリストエディタ</h3>");
   });
 
   it("disables bulk actions while nothing is checked", () => {

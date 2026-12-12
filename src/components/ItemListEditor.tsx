@@ -12,11 +12,12 @@ type ItemListEditorProps = {
   onItemCategoryNameChange: (value: string) => void;
   itemListText: string;
   onItemListTextChange: (value: string) => void;
-  isEditing: boolean;
-  onSave: () => void;
+  editingItemListId: string | null;
+  onSave: () => boolean;
   onReset: () => void;
   searchInput: string;
   onSearchInputChange: (value: string) => void;
+  itemLists: ItemListConfig[];
   filteredItemLists: ItemListConfig[];
   onEditItemList: (itemList: ItemListConfig) => void;
   onDeleteItemLists: (itemLists: ItemListConfig[]) => void;
@@ -33,11 +34,12 @@ export function ItemListEditor({
   onItemCategoryNameChange,
   itemListText,
   onItemListTextChange,
-  isEditing,
+  editingItemListId,
   onSave,
   onReset,
   searchInput,
   onSearchInputChange,
+  itemLists,
   filteredItemLists,
   onEditItemList,
   onDeleteItemLists,
@@ -49,67 +51,32 @@ export function ItemListEditor({
   const importFileInputRef = useRef<HTMLInputElement>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const checkedLists = filteredItemLists.filter((itemList) => checkedIds.includes(itemList.id));
+  const preview = itemLists.find((itemList) => itemList.id === previewId) ?? null;
+  const editingList = itemLists.find((itemList) => itemList.id === editingItemListId);
+  const hasChanges = editingList
+    ? itemListName !== editingList.name || itemCategoryName !== editingList.categoryName || itemListText !== editingList.items.join("\n")
+    : itemListName !== "" || itemCategoryName !== "" || itemListText !== "";
+
+  async function startEditing(itemList: ItemListConfig) {
+    if (itemList.id !== editingItemListId) {
+      if (hasChanges && !await window.confirm(t("未保存の変更を破棄しますか？"))) return;
+      onEditItemList(itemList);
+    }
+    setPreviewId(null);
+  }
+
+  async function startCreating() {
+    if (hasChanges && !await window.confirm(t("未保存の変更を破棄しますか？"))) return;
+    onReset();
+    setPreviewId(null);
+  }
 
   return (
     <>
       <section className="panel">
-        <h2>{t("アイテムリストエディタ")}</h2>
-        <div className="panel-toolbar compact">
-          <button type="button" className="ghost" disabled={busy}
-            onClick={() => setImportOpen(true)}>{t("自由記入を取り込み")}</button>
-        </div>
-
-        <div className="form">
-          <input
-            value={itemListName}
-            onChange={(e) => onItemListNameChange(e.currentTarget.value)}
-            placeholder={t("リスト名 (例: S4公式)")}
-          />
-          <input
-            value={itemCategoryName}
-            onChange={(e) => onItemCategoryNameChange(e.currentTarget.value)}
-            placeholder={t("カテゴリ名 (例:キャラ)")}
-          />
-        </div>
-        <div style={{ marginTop: "0.6rem" }}>
-          <textarea
-            value={itemListText}
-            onChange={(e) => onItemListTextChange(e.currentTarget.value)}
-            rows={12}
-            placeholder={t("1行に1アイテム名")}
-            style={{ width: "100%", borderRadius: "10px", border: "1px solid var(--line)", padding: "0.62rem 0.75rem", fontFamily: "inherit", fontSize: "0.92rem" }}
-          />
-        </div>
-
-        <div className="panel-toolbar compact">
-          <p className="meta">{t("重複・空行は保存時に自動整理されます。")}</p>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button type="button" onClick={onSave}>{isEditing ? t("更新") : t("作成")}</button>
-            <button type="button" className="ghost" onClick={onReset}>{t("クリア")}</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel">
         <h2>{t("登録済みリスト ({value1})", { value1: filteredItemLists.length })}</h2>
-        <div className="panel-toolbar compact">
-          <button type="button" className="ghost" disabled={busy} onClick={() => importFileInputRef.current?.click()}>{t("インポート")}</button>
-          <input
-            ref={importFileInputRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              if (file) {
-                onImportItemList(file);
-              }
-              event.currentTarget.value = "";
-            }}
-          />
-        </div>
-
         <div className="form" style={{ marginBottom: "0.75rem" }}>
           <input
             type="search"
@@ -129,6 +96,27 @@ export function ItemListEditor({
           disabled={busy}
           onCheckAll={() => setCheckedIds(filteredItemLists.map((list) => list.id))}
           onClear={() => setCheckedIds([])}
+          trailing={(
+            <>
+              <button type="button" className="ghost tiny" disabled={busy} onClick={() => importFileInputRef.current?.click()}>{t("インポート")}</button>
+              <input
+                ref={importFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (file) {
+                    onImportItemList(file);
+                  }
+                  event.currentTarget.value = "";
+                }}
+              />
+              <button type="button" className="ghost tiny" disabled={busy}
+                onClick={() => setImportOpen(true)}>{t("自由記入を取り込み")}</button>
+              <button type="button" className="ghost tiny" disabled={busy} onClick={() => void startCreating()}>{t("新規作成")}</button>
+            </>
+          )}
         >
           <button type="button" className="ghost tiny" disabled={busy || checkedLists.length === 0}
             onClick={() => onExportItemLists(checkedLists)}>{t("エクスポート")}</button>
@@ -136,55 +124,82 @@ export function ItemListEditor({
             onClick={() => onDeleteItemLists(checkedLists)}>{t("削除")}</button>
         </BulkSelectionToolbar>
 
-        {filteredItemLists.length === 0 ? (
-          <p className="meta">{t("一致するリストがありません。")}</p>
-        ) : (
-          <div className="event-list item-list-compact-list">
-            {filteredItemLists.map((itemList) => {
-              const previewItems = itemList.items.slice(0, 8);
-              const remainingCount = Math.max(0, itemList.items.length - previewItems.length);
-
-              return (
-                <article className="event-list-item item-list-compact-card" key={itemList.id}>
-                  <div className="event-list-head">
-                    <div className="bulk-selection-title">
-                      <BulkSelectionCheckbox
-                        name={itemList.name}
-                        checked={checkedIds.includes(itemList.id)}
-                        disabled={busy}
-                        onChange={(checked) => setCheckedIds((current) => toggleCheckedKey(current, itemList.id, checked))}
-                      />
-                      <div>
-                        <h3>{itemList.name}</h3>
-                        <p className="meta">{t("{value1} / {value2} 件", { value1: itemList.categoryName, value2: itemList.items.length })}</p>
-                      </div>
-                    </div>
-                    <button type="button" className="ghost tiny" onClick={() => onEditItemList(itemList)}>{t("編集")}</button>
-                  </div>
-
-                  {itemList.items.length > 0 ? (
-                    <div className="item-list-preview" aria-label={t("{value1} のアイテムプレビュー", { value1: itemList.name })}>
-                      {previewItems.map((itemName, index) => (
-                        <span className="item-list-preview-item" key={`${itemList.id}-${itemName}-${index}`}>
-                          {itemName}
-                        </span>
-                      ))}
-                      {remainingCount > 0 && (
-                        <span className="item-list-preview-more">{t("他 {value1} 件", { value1: remainingCount })}</span>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="meta">{t("アイテムがまだありません。")}</p>
-                  )}
-                </article>
-              );
-            })}
+        <div className="snapshot-browser">
+          <div>
+            {filteredItemLists.length === 0 ? (
+              <p className="meta">{t("一致するリストがありません。")}</p>
+            ) : (
+              <div className="event-list item-list-compact-list snapshot-card-list">
+                {filteredItemLists.map((itemList) => (
+                  <article className={`event-list-item snapshot-card${preview?.id === itemList.id ? " selected" : ""}`} key={itemList.id}>
+                    <BulkSelectionCheckbox
+                      name={itemList.name}
+                      checked={checkedIds.includes(itemList.id)}
+                      disabled={busy}
+                      onChange={(checked) => setCheckedIds((current) => toggleCheckedKey(current, itemList.id, checked))}
+                    />
+                    <button type="button" className="snapshot-card-name item-list-card-name" aria-pressed={preview?.id === itemList.id}
+                      onClick={() => {
+                        if (editingItemListId === null) onReset();
+                        setPreviewId(itemList.id);
+                      }}>
+                      <span>{itemList.name}</span>
+                      <span className="meta">{t("{value1} / {value2} 件", { value1: itemList.categoryName, value2: itemList.items.length })}</span>
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+          <section className={`item-list-editor${preview ? " item-list-editor--preview" : ""}`} aria-label={t("アイテムリストエディタ")}>
+            {preview && <div className="snapshot-preview-head item-list-editor-head">
+              <button type="button" disabled={busy} onClick={() => void startEditing(preview)}>{t("編集")}</button>
+            </div>}
+            <div className="form">
+              <input
+                value={preview ? preview.name : itemListName}
+                onChange={(e) => onItemListNameChange(e.currentTarget.value)}
+                readOnly={!!preview}
+                aria-label={t("リスト名")}
+                placeholder={t("リスト名 (例: S4公式)")}
+              />
+              <input
+                value={preview ? preview.categoryName : itemCategoryName}
+                onChange={(e) => onItemCategoryNameChange(e.currentTarget.value)}
+                readOnly={!!preview}
+                aria-label={t("カテゴリ名")}
+                placeholder={t("カテゴリ名 (例:キャラ)")}
+              />
+            </div>
+            <div style={{ marginTop: "0.6rem" }}>
+              <textarea
+                value={preview ? preview.items.join("\n") : itemListText}
+                onChange={(e) => onItemListTextChange(e.currentTarget.value)}
+                readOnly={!!preview}
+                aria-label={t("アイテム")}
+                rows={12}
+                placeholder={t("1行に1アイテム名")}
+                style={{ width: "100%", borderRadius: "10px", border: "1px solid var(--line)", padding: "0.62rem 0.75rem", fontFamily: "inherit", fontSize: "0.92rem" }}
+              />
+            </div>
+            {!preview && <div className="panel-toolbar compact">
+              <p className="meta">{t("重複・空行は保存時に自動整理されます。")}</p>
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button type="button" onClick={() => {
+                  if (onSave() && editingItemListId) setPreviewId(editingItemListId);
+                }}>{t("保存")}</button>
+                <button type="button" className="ghost" onClick={onReset}>{t("クリア")}</button>
+              </div>
+            </div>}
+          </section>
+        </div>
       </section>
       {importOpen && <FreeTextImportDialog sources={freeTextSources}
-        onClose={() => setImportOpen(false)} onImport={(items) => {
-          onItemListTextChange(parseLinesToUniqueList([itemListText, ...items].join("\n")).join("\n"));
+        onClose={() => setImportOpen(false)} onImport={async (items) => {
+          if (hasChanges && !await window.confirm(t("未保存の変更を破棄しますか？"))) return;
+          onReset();
+          onItemListTextChange(parseLinesToUniqueList(items.join("\n")).join("\n"));
+          setPreviewId(null);
           setImportOpen(false);
         }} />}
     </>
