@@ -82,36 +82,30 @@ pub struct TonamelEvent {
 
 struct TonamelPageUrl {
     competition_id: String,
-    tournament_id: Option<String>,
     referer: String,
 }
 
+// Any page under a competition (participants, bracket, ...) is read as the competition top page.
 fn parse_competition_url(raw: &str) -> Result<TonamelPageUrl, String> {
     let url = Url::parse(raw.trim()).map_err(|_| "Invalid Tonamel competition URL")?;
-    let path: Vec<_> = url.path().trim_matches('/').split('/').collect();
-    let is_competition_page = path.len() == 2;
-    let is_participants_page = path.len() == 3 && path[2] == "participants";
+    let mut path = url.path().trim_matches('/').split('/');
+    let competition_id = match (path.next(), path.next()) {
+        (Some("competition"), Some(id)) => id,
+        _ => "",
+    };
     if url.scheme() != "https"
         || url.host_str() != Some("tonamel.com")
         || !url.username().is_empty()
         || url.password().is_some()
         || url.port().is_some()
-        || (!is_competition_page && !is_participants_page)
-        || path[0] != "competition"
-        || !path[1].bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        || competition_id.is_empty()
+        || !competition_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
     {
         return Err("Enter a Tonamel competition URL".into());
     }
-    let tournament_id = url.query_pairs()
-        .find(|(key, _)| key == "tournament_id")
-        .map(|(_, value)| value.into_owned())
-        .filter(|value| !value.is_empty());
-    let mut referer_url = url.clone();
-    referer_url.set_fragment(None);
     Ok(TonamelPageUrl {
-        competition_id: path[1].to_owned(),
-        tournament_id,
-        referer: referer_url.to_string(),
+        competition_id: competition_id.to_owned(),
+        referer: format!("https://tonamel.com/competition/{competition_id}"),
     })
 }
 
@@ -166,14 +160,9 @@ struct CompetitionData {
 #[derive(Deserialize)]
 struct Competition {
     title: String,
-    tournaments: Vec<Tournament>,
+    tournaments: Vec<serde::de::IgnoredAny>,
     #[serde(rename = "entryMenus")]
     entry_menus: Vec<EntryMenu>,
-}
-
-#[derive(Deserialize)]
-struct Tournament {
-    id: String,
 }
 
 #[derive(Deserialize)]
@@ -341,11 +330,8 @@ pub async fn fetch_tonamel_participants(url: String) -> Result<TonamelEvent, Str
         json!({"query": COMPETITION_QUERY, "variables": {"competitionId": page.competition_id}}),
     ).await?;
     let competition = competition_data.competition.ok_or("Tonamel competition was not found")?;
-    match page.tournament_id {
-        Some(id) if competition.tournaments.iter().any(|tournament| tournament.id == id) => {},
-        Some(_) => return Err("The tournament_id does not belong to this Tonamel competition".into()),
-        None if competition.tournaments.is_empty() => return Err("Tonamel competition has no tournament".into()),
-        None => {},
+    if competition.tournaments.is_empty() {
+        return Err("Tonamel competition has no tournament".into());
     }
     let entry_menus: Vec<_> = competition.entry_menus.into_iter()
         .filter(|menu| menu.for_participation).collect();
@@ -414,25 +400,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_tonamel_competition_and_participants_urls() {
-        let page = parse_competition_url("https://tonamel.com/competition/GGzJP").unwrap();
-        assert_eq!(page.competition_id, "GGzJP");
-        assert_eq!(page.tournament_id, None);
-        let page = parse_competition_url("https://tonamel.com/competition/GGzJP/participants?tournament_id=dG91cm5hbWVudA").unwrap();
-        assert_eq!(page.competition_id, "GGzJP");
-        assert_eq!(page.tournament_id.as_deref(), Some("dG91cm5hbWVudA"));
+    fn reads_any_competition_page_url_as_the_competition_top_page() {
+        for raw in [
+            "https://tonamel.com/competition/xHTT4",
+            "https://tonamel.com/competition/xHTT4/",
+            "https://tonamel.com/competition/xHTT4/participants?tournament_id=dG91cm5hbWVudC8xMzc4Njg0Njk4MzY4MTUxNTgx",
+            "https://tonamel.com/competition/xHTT4/tournament#bracket",
+            "https://tonamel.com/competition/xHTT4/participants/extra",
+        ] {
+            let page = parse_competition_url(raw).unwrap();
+            assert_eq!(page.competition_id, "xHTT4", "{raw}");
+            assert_eq!(page.referer, "https://tonamel.com/competition/xHTT4", "{raw}");
+        }
     }
 
     #[test]
-    fn rejects_urls_outside_tonamel_participant_pages() {
+    fn rejects_urls_outside_tonamel_competition_pages() {
         for raw in [
             "http://tonamel.com/competition/GGzJP",
             "https://evil.test/competition/GGzJP",
             "https://tonamel.com.evil.test/competition/GGzJP",
-            "https://tonamel.com/competition/GGzJP/tournament",
+            "https://tonamel.com/",
+            "https://tonamel.com/competition/",
+            "https://tonamel.com/competition//participants",
+            "https://tonamel.com/organization/GGzJP",
             "https://user@tonamel.com/competition/GGzJP/participants",
             "https://tonamel.com:444/competition/GGzJP/participants",
-            "https://tonamel.com/competition/GGzJP/participants/extra",
         ] {
             assert!(parse_competition_url(raw).is_err(), "{raw}");
         }
