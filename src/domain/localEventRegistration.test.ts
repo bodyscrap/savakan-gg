@@ -18,6 +18,7 @@ describe("local event participant registration", () => {
   it("starts with an empty participant list and no required items", () => {
     const initial = defaultLocalEventRegistration();
     expect(initial.participants).toEqual([]);
+    expect(initial.requireItemSelections).toBe(false);
     expect(isRegistrationComplete(participant([]), initial.setting)).toBe(true);
   });
 

@@ -77,7 +77,7 @@ describe("player metadata save controls", () => {
     const tree = EntrantList({ entrants, selectedEntrantId: "a", onSelectEntrant: vi.fn() });
     const html = renderToStaticMarkup(tree);
     for (const entrant of entrants) {
-      expect(html.includes(`<h4>${entrant.entrantName}</h4>`)).toBe(expected.includes(entrant.entrantName));
+      expect(html.includes(`<h4>${entrant.aliasName}</h4>`)).toBe(expected.includes(entrant.entrantName));
     }
     expect(html.includes("検索条件に一致する参加者がいません。")).toBe(expected.length === 0);
   });
@@ -96,7 +96,7 @@ describe("player metadata save controls", () => {
     expect(setQuery).toHaveBeenCalledWith("Alice");
   });
 
-  it.each([7, 0, null])("places skill %s before the assigned seed, separately from the alias", (skill) => {
+  it.each([7, 0, null])("shows the alias first and the original name below for skill %s", (skill) => {
     const props = setup();
     props.playerMeta.selectedEventEntrants[0] = {
       ...props.playerMeta.selectedEventEntrants[0], aliasName: "Alias", skill,
@@ -111,9 +111,19 @@ describe("player metadata save controls", () => {
     };
     const html = renderToStaticMarkup(<EventSetting {...props} />);
     const skillHtml = `<span class="meta entrant-list-skill">Skill Tier: ${skill ?? "-"}</span>`;
+    expect(html).toContain("<h4>Alias</h4>");
     expect(html).toContain(`<div class="entrant-list-meta-row">${skillHtml}<span class="meta entrant-list-seed" title="Pool 1 / Seed 2">Pool 1 / Seed 2</span></div>`);
-    expect(html).toContain('<div class="entrant-list-meta-row"><span class="meta entrant-list-alias">Alias</span></div>');
+    expect(html).toContain('<div class="entrant-list-meta-row"><span class="meta entrant-list-original-name">プレイヤー名: Player</span></div>');
     expect(html).not.toContain("Pool 2 / Seed 3");
+  });
+
+  it.each([false, true])("displays the alias as the participant name when useAliasName is %s", (useAliasName) => {
+    const props = setup();
+    props.rules.useAliasName = useAliasName;
+    props.playerMeta.selectedEventEntrants[0].aliasName = "Alias";
+    const html = renderToStaticMarkup(<EventSetting {...props} />);
+    expect(html).toContain("<h4>Alias</h4>");
+    expect(html).toContain('<span class="meta entrant-list-original-name">プレイヤー名: Player</span>');
   });
 
   it("shows skill even when no seed is assigned", () => {
@@ -128,7 +138,8 @@ describe("player metadata save controls", () => {
     props.playerMeta.selectedEventEntrants[0].aliasName = "";
     const html = renderToStaticMarkup(<EventSetting {...props} />);
     expect(html).toContain('<div class="entrant-list-meta-row"><span class="meta entrant-list-skill">Skill Tier: -</span></div>');
-    expect(html).not.toContain('class="meta entrant-list-alias"');
+    expect(html).toContain("<h4>Player</h4>");
+    expect(html).toContain('<span class="meta entrant-list-original-name">プレイヤー名: Player</span>');
   });
 
   it("offers skill restoration only when an imported value exists, independently of validation", () => {
@@ -150,11 +161,13 @@ describe("player metadata save controls", () => {
 
   it("collapses item category settings by default and combines the participant heading and count", () => {
     const html = renderToStaticMarkup(<EventSetting {...setup()} />);
-    expect(html).toMatch(/<details class="item-category-settings"><summary><h3>アイテム選択カテゴリの設定<\/h3><\/summary>[\s\S]*カテゴリは最大3つまで設定できます。[\s\S]*<\/details>/);
+    expect(html).toMatch(/<details class="item-category-settings"><summary><h3>アイテム選択の設定<\/h3><\/summary>[\s\S]*カテゴリは最大3つまで設定できます。[\s\S]*<\/details>/);
     const itemSettings = html.match(/<details class="item-category-settings">[\s\S]*?<\/details>/)?.[0] ?? "";
     expect(itemSettings).not.toContain("プレイヤー表示");
     expect(itemSettings).not.toContain("設定の適用&amp;保存");
     expect(html).toMatch(/<details class="item-category-settings">[\s\S]*?<\/details>[\s\S]*設定の適用&amp;保存[\s\S]*<h3>プレイヤー情報の設定<\/h3>[\s\S]*<\/section><section class="panel"[^>]*><h3>プレイヤー表示<\/h3>/);
+    expect(html).toMatch(/class="setting-row-fields side-decision"><p class="setting-row-title">1P\/2P決定方法<\/p><select/);
+    expect(html).toMatch(/class="setting-row save"><button[^>]*>設定の適用&amp;保存<\/button><p class="meta">1P\/2P決定方法とアイテム選択カテゴリの設定を適用して保存します。<\/p>/);
     expect(html).toContain("1P/2P決定方法とアイテム選択カテゴリの設定を適用して保存します。");
     expect(html).not.toMatch(/<details[^>]*\bopen\b/);
     expect(html).toContain("<h3>参加者一覧(1 人)</h3>");
@@ -287,7 +300,7 @@ describe("player metadata save controls", () => {
     expect(html).toContain("<h3>Item selection</h3>");
     expect(html).toContain("Skill tier");
     expect(html).toContain('aria-label="Save skill tier">Save</button>');
-    expect(html).toContain("Item selection category settings");
+    expect(html).toContain("Item selection settings");
     expect(html).toContain("Participants (1)");
     expect(html).toContain("Search participants");
     expect(html).toContain("Search by player name or alias");

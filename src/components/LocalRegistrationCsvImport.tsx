@@ -10,17 +10,20 @@ type Props = {
   disabled: boolean;
   onImport: (participants: RegisteredLocalParticipant[], eventName: string) => void;
   onPendingChange: (pending: boolean) => void;
+  showTrigger?: boolean;
+  onOpenReady?: (open: () => void) => void;
 };
 
-export function LocalRegistrationCsvImport({ registration, disabled, onImport, onPendingChange }: Props) {
+export function LocalRegistrationCsvImport({ registration, disabled, onImport, onPendingChange, showTrigger = true, onOpenReady }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<{ csv: RegistrationCsv; fileName: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => onPendingChange(loading || source !== null), [loading, source, onPendingChange]);
+  useEffect(() => onOpenReady?.(() => inputRef.current?.click()), [onOpenReady]);
   return <>
-    <button type="button" className="ghost" disabled={disabled || loading}
-      onClick={() => inputRef.current?.click()}>{t("CSV取り込み")}</button>
+    {showTrigger && <button type="button" className="ghost" disabled={disabled || loading}
+      onClick={() => inputRef.current?.click()}>{t("CSV取り込み")}</button>}
     <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(event) => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = "";

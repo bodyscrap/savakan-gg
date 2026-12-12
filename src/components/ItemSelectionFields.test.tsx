@@ -2,7 +2,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "../i18n";
-import { ItemListPicker } from "./ItemSelectionFields";
+import { CategorySettingsFields, ItemListPicker } from "./ItemSelectionFields";
 
 vi.mock("react", { spy: true });
 
@@ -108,5 +108,35 @@ describe("item list combobox", () => {
     const { html } = setup(null, "__free_text__");
     expect(html).toContain('value="自由記入"');
     expect(html).toContain("自由記入</li>");
+  });
+});
+
+describe("category settings fields", () => {
+  it("uses the category label for its list and puts the overall title on the limits row", () => {
+    const tree = CategorySettingsFields({
+      rules: {
+        itemLists: lists,
+        categorySlotListIds: ["a", "", ""],
+        categorySlotMinCounts: [1, 0, 0],
+        categorySlotMaxCounts: [2, 0, 0],
+        categorySlotAllowDuplicates: [false, false, false],
+        totalItemMinCount: 1,
+        totalItemMaxCount: 3,
+      },
+      actions: {
+        onCategoryListChange: vi.fn(),
+        onCategoryMinChange: vi.fn(),
+        onCategoryMaxChange: vi.fn(),
+        onCategoryAllowDuplicatesChange: vi.fn(),
+        onTotalItemMinChange: vi.fn(),
+        onTotalItemMaxChange: vi.fn(),
+      },
+    });
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain('<div class="setting-row-fields"><label for="item-list-slot-0">カテゴリ1</label>');
+    expect(html).toContain('<label for="item-list-slot-min-0">選択下限</label>');
+    expect(html).toContain('<label for="item-list-slot-max-0">選択上限</label>');
+    expect(html).not.toContain('<p class="setting-row-title">カテゴリ1</p>');
+    expect(html).toMatch(/<div class="setting-row-fields total"><p class="setting-row-title">アイテム全体選択<\/p><label for="total-item-min">下限<\/label>/);
   });
 });

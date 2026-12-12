@@ -140,9 +140,11 @@ describe("snapshot creation defaults", () => {
     expect(html).toContain("参加者一覧(1 人)");
   });
 
-  it("places the compact phase count after the name fields without a redundant participant count", () => {
+  it("places the phase count at the start of phase settings after the local event name fields", () => {
     const html = renderLocalPhases(1, "DOUBLE_ELIMINATION", 8);
-    expect(html).toMatch(/class="local-event-name-fields">[\s\S]*tournament名[\s\S]*event名[\s\S]*エイリアス名[\s\S]*class="local-event-phase-count-field">フェーズ数<select/);
+    expect(html).toContain("<h2>ローカルevent名の設定</h2>");
+    expect(html).toMatch(/class="local-event-name-fields">[\s\S]*tournament名[\s\S]*event名[\s\S]*エイリアス名[\s\S]*?<\/div>/);
+    expect(html).toMatch(/<h2>フェーズ設定<\/h2><label class="local-event-phase-count-field">フェーズ数<select[\s\S]*?<\/label><div class="local-event-phase-scroll">/);
     expect(html).not.toContain("local-event-size-fields");
     expect(html).not.toContain("参加人数:");
     expect(html).toContain("参加者一覧(8 人)");

@@ -129,16 +129,15 @@ export function CategorySettingsFields({ rules, actions }: CategorySettingsProps
       const listId = rules.categorySlotListIds[slotIndex] ?? "";
       const disabled = listId.trim() === "";
       return <div className="setting-row" key={slotIndex}>
-        <p className="setting-row-title">{t("カテゴリ{value1}", { value1: slotIndex + 1 })}</p>
         <div className="setting-row-fields">
-          <label htmlFor={`item-list-slot-${slotIndex}`}>{t("使用リスト")}</label>
+          <label htmlFor={`item-list-slot-${slotIndex}`}>{t("カテゴリ{value1}", { value1: slotIndex + 1 })}</label>
           <ItemListPicker id={`item-list-slot-${slotIndex}`} lists={rules.itemLists} value={listId}
             onChange={(value) => actions.onCategoryListChange(slotIndex, value)} />
-          <label htmlFor={`item-list-slot-min-${slotIndex}`}>{t("カテゴリ下限")}</label>
+          <label htmlFor={`item-list-slot-min-${slotIndex}`}>{t("選択下限")}</label>
           <input id={`item-list-slot-min-${slotIndex}`} type="number" min={0} step={1}
             value={rules.categorySlotMinCounts[slotIndex] ?? 0} disabled={disabled}
             onChange={(event) => actions.onCategoryMinChange(slotIndex, event.currentTarget.value)} />
-          <label htmlFor={`item-list-slot-max-${slotIndex}`}>{t("カテゴリ上限")}</label>
+          <label htmlFor={`item-list-slot-max-${slotIndex}`}>{t("選択上限")}</label>
           <input id={`item-list-slot-max-${slotIndex}`} type="number" min={0} step={1}
             value={rules.categorySlotMaxCounts[slotIndex] ?? 0} disabled={disabled}
             onChange={(event) => actions.onCategoryMaxChange(slotIndex, event.currentTarget.value)} />
@@ -153,8 +152,8 @@ export function CategorySettingsFields({ rules, actions }: CategorySettingsProps
       </div>;
     })}
     <div className="setting-row">
-      <p className="setting-row-title">{t("アイテム全体選択")}</p>
       <div className="setting-row-fields total">
+        <p className="setting-row-title">{t("アイテム全体選択")}</p>
         <label htmlFor="total-item-min">{t("下限")}</label>
         <input id="total-item-min" type="number" min={0} step={1} value={rules.totalItemMinCount}
           onChange={(event) => actions.onTotalItemMinChange(event.currentTarget.value)} />

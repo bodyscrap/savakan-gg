@@ -146,7 +146,7 @@ export function EntrantList({ entrants, selectedEntrantId, onSelectEntrant, seed
                   }
                 }}
               >
-                <h4>{entrant.entrantName}</h4>
+                <h4>{entrant.aliasName.trim() || entrant.entrantName}</h4>
                 <div className="entrant-list-meta-row">
                   <span className="meta entrant-list-skill">{t("Skill Tier")}: {entrant.skill ?? "-"}</span>
                   {positions.map((position) => (
@@ -156,11 +156,9 @@ export function EntrantList({ entrants, selectedEntrantId, onSelectEntrant, seed
                     </span>
                   ))}
                 </div>
-                {entrant.aliasName.trim() !== "" && (
-                  <div className="entrant-list-meta-row">
-                    <span className="meta entrant-list-alias">{entrant.aliasName}</span>
-                  </div>
-                )}
+                <div className="entrant-list-meta-row">
+                  <span className="meta entrant-list-original-name">{t("プレイヤー名")}: {entrant.entrantName}</span>
+                </div>
               </article>
             </PlayerSeedSwapTarget>
           );
@@ -258,8 +256,8 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
 
           <div className="tournament-settings" style={{ marginTop: "0.9rem" }}>
             <div className="setting-row">
-              <p className="setting-row-title">{t("1P/2P決定方法")}</p>
-              <div className="setting-row-fields single" style={{ gridTemplateColumns: "minmax(220px, 340px) auto" }}>
+              <div className="setting-row-fields side-decision">
+                <p className="setting-row-title">{t("1P/2P決定方法")}</p>
                 <select
                   id="side-method"
                   value={sideDecisionMethod}
@@ -274,7 +272,7 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
             </div>
 
             <details className="item-category-settings">
-            <summary><h3>{t("アイテム選択カテゴリの設定")}</h3></summary>
+            <summary><h3>{t("アイテム選択の設定")}</h3></summary>
             <div className="tournament-settings">
             <CategorySettingsFields rules={rules} actions={actions} />
 
@@ -283,8 +281,8 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
             </details>
 
             <div className="setting-row save">
-              <p className="meta">{t("1P/2P決定方法とアイテム選択カテゴリの設定を適用して保存します。")}</p>
               <button type="button" className="ghost" disabled={busy} onClick={onSaveEventManagementSetting}>{t("設定の適用&保存")}</button>
+              <p className="meta">{t("1P/2P決定方法とアイテム選択カテゴリの設定を適用して保存します。")}</p>
             </div>
           </div>
 

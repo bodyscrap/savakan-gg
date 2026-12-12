@@ -64,7 +64,9 @@ function setup(draft: RegisteredLocalParticipant | null = null, settingDraft = s
     .mockImplementationOnce(() => ["", vi.fn()])
     .mockImplementationOnce(() => [false, vi.fn()])
     .mockImplementationOnce(() => [false, vi.fn()])
+    .mockImplementationOnce(() => [false, vi.fn()])
     .mockImplementationOnce(() => [false, vi.fn()]);
+  vi.mocked(React.useRef).mockReturnValue({ current: null });
   vi.mocked(React.useEffect).mockImplementation((effect) => { effect(); });
   const tree = LocalEventRegistration({
     itemLists: setting.itemListSnapshots, registration: { requireItemSelections, setting, participants: [player] },
@@ -118,6 +120,12 @@ describe("local registration editor", () => {
     const html = renderToStaticMarkup(<LocalEventRegistration itemLists={setting.itemListSnapshots}
       registration={registration} onChange={vi.fn()} onPendingChange={vi.fn()} onImportEventName={vi.fn()} busy={false} />);
     expect(html).toContain('<button type="button" class="ghost" disabled="">参加者を全員クリア</button>');
+  });
+
+  it("renders the optional item-registration setting unchecked", () => {
+    const { tree } = setup(null, setting, false);
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain('<input type="checkbox"/>アイテム登録は必須');
   });
 
   it("shows a relative skill tier field for every registered participant editor", () => {
@@ -191,7 +199,7 @@ describe("local registration editor", () => {
   it("collapses category settings through the save button by default and puts the count in the list heading", () => {
     const { tree } = setup();
     const html = renderToStaticMarkup(tree);
-    expect(html).toMatch(/<details class="item-category-settings"><summary><h3>アイテム選択カテゴリの設定<\/h3><\/summary>[\s\S]*設定の適用&amp;保存[\s\S]*<\/details>/);
+    expect(html).toMatch(/<details class="item-category-settings"><summary><h3>アイテム選択の設定<\/h3><\/summary>[\s\S]*設定の適用&amp;保存[\s\S]*<\/details>/);
     expect(html).not.toMatch(/<details[^>]*\bopen\b/);
     expect(html).toContain("<h3>参加者一覧(1 人)</h3>");
     expect(html).not.toContain("参加人数:");
@@ -265,6 +273,22 @@ describe("local registration editor", () => {
     expect(html).toContain('<button type="button">参加登録</button>');
     controls.find((button) => button.label === "参加登録")?.click?.();
     expect(onChange.mock.calls[0][0].setting.categoryMinCounts).toEqual([2, 0, 0]);
+  });
+
+  it("offers one import button with CSV, Twipla, and Tonamel as source options", () => {
+    const { tree, controls } = setup();
+    const html = renderToStaticMarkup(tree);
+    expect(controls.map((button) => button.label)).toContain("参加者一括取り込み");
+    expect(html).toContain('<dialog class="dialog-panel local-registration-import-dialog" aria-label="参加者一括取り込み">');
+    expect(html).toContain("参加者一覧の取り込み元を選択してください。");
+    expect(html).toContain("* 取り込みは参加者一覧のみでトーナメント表は取り込まれません");
+    expect(html).toContain(">CSV</button>");
+    expect(html).toContain(">Twipla</button>");
+    expect(html).toContain(">Tonamel</button>");
+    expect(html).toContain('class="local-registration-import-sources"');
+    expect(html).not.toContain('class="ghost">CSV取り込み</button>');
+    expect(html).not.toContain('class="ghost">Twipla取り込み</button>');
+    expect(html).not.toContain('class="ghost">Tonamel取り込み</button>');
   });
 
   it("allows selecting an imported participant after changing category lists", () => {

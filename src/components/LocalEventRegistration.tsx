@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { emptyCategorySelections, normalizeEventManagementSetting } from "../domain/eventManagement";
 import { FREE_TEXT_LIST_ID, freeTextCategory, type ItemListConfig } from "../domain/itemList";
@@ -26,13 +26,24 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
   const [participantDraft, setDraft] = useState<RegisteredLocalParticipant | null>(null);
   const [skillTierDraft, setSkillTierDraft] = useState("");
   const [notice, setNotice] = useState("");
+  const [importSourceDialogOpen, setImportSourceDialogOpen] = useState(false);
   const [csvPending, setCsvPending] = useState(false);
   const [twiplaPending, setTwiplaPending] = useState(false);
   const [tonamelPending, setTonamelPending] = useState(false);
+  const importSourceDialogRef = useRef<HTMLDialogElement>(null);
+  const openCsvImportRef = useRef<(() => void) | null>(null);
+  const openTwiplaImportRef = useRef<(() => void) | null>(null);
+  const openTonamelImportRef = useRef<(() => void) | null>(null);
   const importPending = csvPending || twiplaPending || tonamelPending;
   const settingsChanged = JSON.stringify(settingDraft) !== JSON.stringify(registration.setting);
   const editing = participantDraft !== null;
   useEffect(() => onPendingChange(settingsChanged || editing || importPending), [settingsChanged, editing, importPending, onPendingChange]);
+  useEffect(() => {
+    const dialog = importSourceDialogRef.current;
+    if (importSourceDialogOpen) dialog?.showModal();
+    else dialog?.close();
+    return () => dialog?.close();
+  }, [importSourceDialogOpen]);
   const listSnapshots = settingDraft.itemListSnapshots;
   const hasCategorySettings = listSnapshots.some((list) => list.id.trim() !== "")
     || (settingDraft.categoryMinCounts ?? []).some((count) => count > 0)
@@ -102,7 +113,7 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
     <h2>{t("参加者リストとアイテム設定")}</h2>
     <fieldset disabled={busy} className="local-registration-fields" aria-label={t("参加者リストとアイテム設定")}>
       <details className="item-category-settings">
-      <summary><h3>{t("アイテム選択カテゴリの設定")}</h3></summary>
+      <summary><h3>{t("アイテム選択の設定")}</h3></summary>
       <label className="setting-checkbox">
         <input type="checkbox" checked={registration.requireItemSelections}
           onChange={(event) => onChange({ ...registration, requireItemSelections: event.currentTarget.checked })} />
@@ -191,7 +202,10 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
             }}>
             {t("参加登録")}
           </button>
+          <button type="button" disabled={busy || importPending || settingErrors.length > 0}
+            onClick={() => setImportSourceDialogOpen(true)}>{t("参加者一括取り込み")}</button>
           <LocalRegistrationCsvImport registration={{ ...registration, setting }} disabled={busy || twiplaPending || tonamelPending || settingErrors.length > 0}
+            showTrigger={false} onOpenReady={(open) => { openCsvImportRef.current = open; }}
             onPendingChange={setCsvPending} onImport={(participants, eventName) => {
               onChange({ ...registration, setting, participants });
               setSettingDraft(setting);
@@ -199,6 +213,7 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
               onImportEventName(eventName);
             }} />
           <LocalRegistrationTwiplaImport registration={{ ...registration, setting }} disabled={busy || csvPending || tonamelPending || settingErrors.length > 0}
+            showTrigger={false} onOpenReady={(open) => { openTwiplaImportRef.current = open; }}
             onPendingChange={setTwiplaPending} onImport={(participants, eventName) => {
               onChange({ ...registration, setting, participants });
               setSettingDraft(setting);
@@ -206,6 +221,7 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
               onImportEventName(eventName);
             }} />
           <LocalRegistrationTonamelImport registration={{ ...registration, setting }} disabled={busy || csvPending || twiplaPending || settingErrors.length > 0}
+            showTrigger={false} onOpenReady={(open) => { openTonamelImportRef.current = open; }}
             onPendingChange={setTonamelPending} onImport={(participants, eventName) => {
               onChange({ ...registration, setting, participants });
               setSettingDraft(setting);
@@ -273,5 +289,31 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
         </section>
       </div>
     </fieldset>
+    <dialog ref={importSourceDialogRef} className="dialog-panel local-registration-import-dialog"
+      aria-label={t("参加者一括取り込み")}
+      onCancel={(event) => { event.preventDefault(); setImportSourceDialogOpen(false); }}>
+      <div className="dialog-head"><h3>{t("参加者一括取り込み")}</h3></div>
+      <div className="dialog-body">
+        <p>{t("参加者一覧の取り込み元を選択してください。")}</p>
+        <p className="meta">* {t("取り込みは参加者一覧のみでトーナメント表は取り込まれません")}</p>
+        <div className="local-registration-import-sources">
+          <button type="button" disabled={busy || importPending || settingErrors.length > 0} onClick={() => {
+            openCsvImportRef.current?.();
+            setImportSourceDialogOpen(false);
+          }}>{t("CSV")}</button>
+          <button type="button" disabled={busy || importPending || settingErrors.length > 0} onClick={() => {
+            openTwiplaImportRef.current?.();
+            setImportSourceDialogOpen(false);
+          }}>{t("Twipla")}</button>
+          <button type="button" disabled={busy || importPending || settingErrors.length > 0} onClick={() => {
+            openTonamelImportRef.current?.();
+            setImportSourceDialogOpen(false);
+          }}>{t("Tonamel")}</button>
+        </div>
+      </div>
+      <div className="dialog-actions">
+        <button type="button" className="ghost" onClick={() => setImportSourceDialogOpen(false)}>{t("キャンセル")}</button>
+      </div>
+    </dialog>
   </section>;
 }

@@ -271,7 +271,7 @@ function LocalEventSnapshotForm({
 
   return <>
     <section className="panel create-layout-full">
-      <h2>{t("ローカルeventの基本設定")}</h2>
+      <h2>{t("ローカルevent名の設定")}</h2>
       <div className="local-event-basic-fields">
         <div className="local-event-name-fields">
           <label>{t("tournament名")}<input value={localTournamentName} onChange={(event) => changeLocalTournamentName(event.currentTarget.value)} /></label>
@@ -280,22 +280,6 @@ function LocalEventSnapshotForm({
             setLocalEventAliasEdited(true);
             setLocalEventAlias(event.currentTarget.value);
           }} placeholder={t("アプリ内表示用のevent alias")} /></label>
-          <label className="local-event-phase-count-field">{t("フェーズ数")}
-            <select value={phaseCount} onChange={(event) => {
-              const nextCount = Number(event.currentTarget.value);
-              if (firstToNWinsSelected && nextCount !== 1) return;
-              setPhases((current) => current.map((phase, index) => (
-                index < nextCount - 1 && phase.qualifiersPerPool === 0
-                  ? { ...phase, qualifiersPerPool: 1 }
-                  : phase
-              )));
-              setPhaseCount(nextCount);
-            }}>
-              {[1, 2, 3].map((count) => (
-                <option key={count} value={count} disabled={firstToNWinsSelected && count !== 1}>{count}</option>
-              ))}
-            </select>
-          </label>
         </div>
       </div>
       <p className="meta">{t("送信者ID")}: {senderUserId || t("未設定")}</p>
@@ -305,6 +289,22 @@ function LocalEventSnapshotForm({
       busy={createBusy} onPendingChange={setRegistrationPending} onImportEventName={setLocalEventName} />
     <section className="panel create-layout-full">
       <h2>{t("フェーズ設定")}</h2>
+      <label className="local-event-phase-count-field">{t("フェーズ数")}
+        <select value={phaseCount} onChange={(event) => {
+          const nextCount = Number(event.currentTarget.value);
+          if (firstToNWinsSelected && nextCount !== 1) return;
+          setPhases((current) => current.map((phase, index) => (
+            index < nextCount - 1 && phase.qualifiersPerPool === 0
+              ? { ...phase, qualifiersPerPool: 1 }
+              : phase
+          )));
+          setPhaseCount(nextCount);
+        }}>
+          {[1, 2, 3].map((count) => (
+            <option key={count} value={count} disabled={firstToNWinsSelected && count !== 1}>{count}</option>
+          ))}
+        </select>
+      </label>
       <div className="local-event-phase-scroll">
       <div className="local-event-phase-list">
         <div className="local-event-phase-fields local-event-phase-header" aria-hidden="true">

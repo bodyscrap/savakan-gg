@@ -11,14 +11,17 @@ type Props = {
   disabled: boolean;
   onImport: (participants: RegisteredLocalParticipant[], eventName: string) => void;
   onPendingChange: (pending: boolean) => void;
+  showTrigger?: boolean;
+  onOpenReady?: (open: () => void) => void;
 };
 
-export function LocalRegistrationTonamelImport({ registration, disabled, onImport, onPendingChange }: Props) {
+export function LocalRegistrationTonamelImport({ registration, disabled, onImport, onPendingChange, showTrigger = true, onOpenReady }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => onPendingChange(open), [open, onPendingChange]);
+  useEffect(() => onOpenReady?.(() => setOpen(true)), [onOpenReady]);
   return <>
-    <button type="button" className="ghost" disabled={disabled || open}
-      onClick={() => setOpen(true)}>{t("Tonamel取り込み")}</button>
+    {showTrigger && <button type="button" className="ghost" disabled={disabled || open}
+      onClick={() => setOpen(true)}>{t("Tonamel取り込み")}</button>}
     {open && <TonamelImportDialog registration={registration} onClose={() => setOpen(false)}
       onImport={(participants, eventName) => { onImport(participants, eventName); setOpen(false); }} />}
   </>;

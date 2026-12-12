@@ -13,7 +13,7 @@ export const MAX_LOCAL_EVENT_PARTICIPANTS = 512;
 
 export function defaultLocalEventRegistration(): LocalEventRegistration {
   return {
-    requireItemSelections: true,
+    requireItemSelections: false,
     setting: {
       sideDecisionMethod: "upper_1p", itemListSnapshots: [],
       categoryMinCounts: [0, 0, 0], categoryMaxCounts: [0, 0, 0],

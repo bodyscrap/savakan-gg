@@ -1090,8 +1090,8 @@ button:disabled {
   justify-content: start;
 }
 
-.setting-row-fields.single {
-  grid-template-columns: minmax(220px, 340px);
+.setting-row-fields.side-decision {
+  grid-template-columns: max-content minmax(220px, 340px) max-content;
 }
 
 .item-list-picker {
@@ -1113,7 +1113,7 @@ button:disabled {
 }
 
 .setting-row-fields.total {
-  grid-template-columns: auto auto auto auto;
+  grid-template-columns: max-content max-content 7ch max-content 7ch;
 }
 
 .setting-row-fields label {
@@ -1146,10 +1146,19 @@ button:disabled {
   border: none;
   background: transparent;
   padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
 }
 
 .setting-row.save button {
   width: fit-content;
+}
+
+.setting-row.save .meta {
+  flex: 1 1 20rem;
+  margin: 0;
 }
 
 .entrant-list {
@@ -1252,7 +1261,7 @@ button:disabled {
   min-width: 0;
 }
 
-.entrant-list-alias {
+.entrant-list-original-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1652,6 +1661,34 @@ button:disabled {
   gap: 0.5rem;
 }
 
+.local-registration-import-dialog {
+  width: min(22rem, 90vw);
+  padding: 0.7rem 0.85rem;
+}
+
+.local-registration-import-dialog .dialog-head h3 {
+  margin: 0;
+}
+
+.local-registration-import-dialog .dialog-body {
+  margin-top: 0.4rem;
+  gap: 0.4rem;
+}
+
+.local-registration-import-dialog .dialog-body > p {
+  margin: 0;
+}
+
+.local-registration-import-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.local-registration-import-dialog .dialog-actions {
+  margin-top: 0.45rem;
+}
+
 .csv-import-dialog {
   width: min(40rem, 90vw);
 }
@@ -2017,14 +2054,22 @@ button:disabled {
 
 .local-event-name-fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.7rem;
 }
 
 .local-event-phase-count-field {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
   width: max-content;
   min-width: 4.5rem;
   white-space: nowrap;
+  margin-bottom: 0.75rem;
+}
+
+.local-event-phase-count-field select {
+  width: 100%;
 }
 
 .local-event-name-fields label {
@@ -4599,10 +4644,20 @@ li {
     grid-column: 1 / -1;
   }
 
-  .setting-row-fields,
-  .setting-row-fields.total,
-  .setting-row-fields.single {
+  .setting-row-fields {
     grid-template-columns: 1fr;
+  }
+
+  .setting-row-fields.total {
+    min-width: 0;
+    grid-template-columns: max-content max-content 7ch max-content 7ch;
+    overflow-x: auto;
+  }
+
+  .setting-row-fields.side-decision {
+    min-width: 0;
+    grid-template-columns: max-content minmax(220px, 340px) max-content;
+    overflow-x: auto;
   }
 
   .setting-row.save button {
