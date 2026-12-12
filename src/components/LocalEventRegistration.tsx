@@ -11,6 +11,7 @@ import type { EventManagementMeta } from "../domain/tournamentWorkspaceRepositor
 import { LocalRegistrationCsvImport } from "./LocalRegistrationCsvImport";
 import { LocalRegistrationTwiplaImport } from "./LocalRegistrationTwiplaImport";
 import { LocalRegistrationTonamelImport } from "./LocalRegistrationTonamelImport";
+import { SideDecisionSelect } from "./EventSetting";
 
 type Props = {
   itemLists: ItemListConfig[];
@@ -19,9 +20,10 @@ type Props = {
   busy: boolean;
   onPendingChange: (pending: boolean) => void;
   onImportEventName: (name: string) => void;
+  firstToNWinsSelected?: boolean;
 };
 
-export function LocalEventRegistration({ itemLists, registration, onChange, busy, onPendingChange, onImportEventName }: Props) {
+export function LocalEventRegistration({ itemLists, registration, onChange, busy, onPendingChange, onImportEventName, firstToNWinsSelected = false }: Props) {
   const [settingDraft, setSettingDraft] = useState(registration.setting);
   const [participantDraft, setDraft] = useState<RegisteredLocalParticipant | null>(null);
   const [skillTierDraft, setSkillTierDraft] = useState("");
@@ -112,6 +114,15 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
   return <section className="panel create-layout-full">
     <h2>{t("参加者リストとアイテム設定")}</h2>
     <fieldset disabled={busy} className="local-registration-fields" aria-label={t("参加者リストとアイテム設定")}>
+      <div className="setting-row-fields side-decision">
+        <label className="setting-row-title" htmlFor="local-side-method">{t("1P/2P決定方法")}</label>
+        <SideDecisionSelect id="local-side-method" value={registration.setting.sideDecisionMethod}
+          disabled={firstToNWinsSelected} onChange={(method) => {
+            onChange({ ...registration, setting: { ...registration.setting, sideDecisionMethod: method } });
+            setSettingDraft((current) => ({ ...current, sideDecisionMethod: method }));
+          }} />
+      </div>
+      {firstToNWinsSelected && <p className="meta">{t("First to N wins の1Pはフェーズ設定で指定します。")}</p>}
       <details className="item-category-settings">
       <summary><h3>{t("アイテム選択の設定")}</h3></summary>
       <label className="setting-checkbox">
@@ -235,6 +246,7 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
               setDraft(null);
             }}>{t("参加者を全員クリア")}</button>
           </div>
+          <p className="meta">{t("作成時にSeedをSkill Tier順（同Tier内はランダム）で決定します。作成後はスナップショット設定で再シャッフル・入替できます。")}</p>
           <div className={`event-list local-registration-list${activeRegistration.participants.length > 8 ? " scrollable" : ""}`}>
             {activeRegistration.participants.map((player) => {
               const complete = isRegistrationComplete(player, activeRegistration.setting);

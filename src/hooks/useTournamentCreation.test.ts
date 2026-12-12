@@ -69,6 +69,21 @@ describe("local event overwrite confirmation", () => {
     expect(creation.onSnapshotCreated).toHaveBeenCalledTimes(confirmed ? 1 : 0);
   });
 
+  it("shuffles participants within each skill tier before creating the bracket", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const participant = (entrantId: string, skill: number | null) =>
+      ({ entrantId, name: entrantId, categorySelections: [[], [], []], skill });
+    const participants = [participant("a", 2), participant("unset", null), participant("b", 2), participant("c", 2)];
+    try {
+      await setup().createLocalEventSnapshot({ ...input, participants });
+    } finally {
+      random.mockRestore();
+    }
+    const submitted = vi.mocked(persistLocalEventSnapshot).mock.calls[0][0].participants;
+    expect(submitted.map((entry) => entry.entrantId)).toEqual(["b", "c", "a", "unset"]);
+    expect(participants.map((entry) => entry.entrantId)).toEqual(["a", "unset", "b", "c"]);
+  });
+
   it("creates a new event without confirmation when the name pair is unused", async () => {
     const creation = setup();
     await creation.createLocalEventSnapshot(input);

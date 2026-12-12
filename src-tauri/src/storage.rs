@@ -18,7 +18,7 @@ use crate::models::{
     LocalGrandFinalResetResultMeta, LocalPlayerMetaInput, LocalSetPlaySideInput,
     LocalSetResultInput, LocalSetResultMeta, LocalSetScoreMeta, LocalSetScoreUpdateInput,
     LocalSnapshotEventListItem, MobileResultRequestInput, MobileResultRequestItem,
-    PhaseGroupExternalEditor, PhaseGroupGraphSeedSnapshot, PhaseGroupSeedSnapshot,
+    PhaseGroupExternalEditor, PhaseGroupGraphSeedSnapshot, PhaseGroupSeedSnapshot, PlaySide,
     RestoreEventGraphInput, RestoreEventGraphResult, SaveEventManagementMetaInput, SenderProfile,
     SetPhaseGroupExternalEditorInput, SetPhaseGroupExternalScoreBroadcastInput,
     SetPhaseGroupScoreEditLockInput, SetPlaySideMeta, SetSnapshot, ShuffleInitialPhaseSeedsInput,
@@ -2024,7 +2024,78 @@ mod local_event_creation_tests {
         assert!(meta.pending_grand_final_reset_results.is_empty());
         assert!(meta.set_confirmation_history.is_empty());
         assert!(meta.set_stream_starts.is_empty());
+        assert_eq!(meta.set_play_sides.len(), 2);
+        assert_eq!(meta.set_play_sides[0].entrant_id, "new-1");
+        assert_eq!(meta.set_play_sides[0].play_side, PlaySide::OneP);
+        assert_eq!(meta.set_play_sides[1].play_side, PlaySide::TwoP);
+    }
+
+    #[test]
+    fn initial_side_assignment_includes_bye_progression_but_not_future_matches() {
+        let mut input: CreateLocalEventSnapshotInput = serde_json::from_value(serde_json::json!({
+            "tournamentName": "Tournament", "eventName": "Event", "requireItemSelections": false,
+            "participants": (1..=5).map(|id| serde_json::json!({
+                "entrantId": format!("p{id}"), "name": format!("Player {id}"), "categorySelections": [[], [], []]
+            })).collect::<Vec<_>>(),
+            "eventManagement": {"sideDecisionMethod": "upper_2p", "itemListSnapshots": []},
+            "phases": [{"name": "Final", "poolCount": 1, "bracketType": "SINGLE_ELIMINATION",
+                "tiebreakOrder": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"],
+                "enabledTiebreakRules": ["TOTAL_SETS_WON"]}]
+        })).unwrap();
+        let snapshot = crate::local_event::generate_local_snapshot(&input, "local-test", "local-test", "event").unwrap();
+        let meta = build_local_event_meta(&snapshot, &input, "12345678").unwrap();
+        let mut resolved = snapshot.clone();
+        rebuild_progression_from_completed_sets(&mut resolved);
+        let ready = resolved.events[0].sets.iter().filter(|set|
+            !set.is_bye && set.state != 3 && set.slots.iter().all(|slot| slot.entrant_id.is_some())
+        ).collect::<Vec<_>>();
+        assert_eq!(ready.len(), 2);
+        assert!(ready.iter().any(|set| set.round == Some(2)));
+        assert_eq!(meta.set_play_sides.len(), ready.len() * 2);
+        for set in ready {
+            let sides = meta.set_play_sides.iter().filter(|side| side.set_id == set.set_id).collect::<Vec<_>>();
+            assert_eq!(sides[0].entrant_id, *set.slots[0].entrant_id.as_ref().unwrap());
+            assert_eq!(sides[0].play_side, PlaySide::TwoP);
+            assert_eq!(sides[1].play_side, PlaySide::OneP);
+        }
+        let merged = merge_snapshot_into_meta(&resolved, "event", meta);
+        assert_eq!(merged.set_play_sides.len(), 4);
+        input.event_management.side_decision_method = "random".to_owned();
+        let meta = build_local_event_meta(&snapshot, &input, "12345678").unwrap();
+        for pair in meta.set_play_sides.chunks_exact(2) {
+            let sum: u32 = pair[0].set_id.encode_utf16().map(u32::from).sum();
+            assert_eq!(pair[0].play_side, if sum % 2 == 0 { PlaySide::OneP } else { PlaySide::TwoP });
+            assert_ne!(pair[0].play_side, pair[1].play_side);
+        }
+    }
+
+    #[test]
+    fn round_robin_assigns_all_initial_matchups_and_first_to_n_keeps_its_own_rule() {
+        let mut input: CreateLocalEventSnapshotInput = serde_json::from_value(serde_json::json!({
+            "tournamentName": "Tournament", "eventName": "Event", "requireItemSelections": false,
+            "participants": (1..=4).map(|id| serde_json::json!({
+                "entrantId": format!("p{id}"), "name": format!("Player {id}"), "categorySelections": [[], [], []]
+            })).collect::<Vec<_>>(),
+            "eventManagement": {"sideDecisionMethod": "upper_2p", "itemListSnapshots": []},
+            "phases": [{"name": "Final", "poolCount": 1, "bracketType": "ROUND_ROBIN",
+                "tiebreakOrder": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"],
+                "enabledTiebreakRules": ["TOTAL_SETS_WON"]}]
+        })).unwrap();
+        let snapshot = crate::local_event::generate_local_snapshot(&input, "local-test", "local-test", "event").unwrap();
+        let meta = build_local_event_meta(&snapshot, &input, "12345678").unwrap();
+        assert_eq!(meta.set_play_sides.len(), 12);
+        assert!(meta.set_play_sides.chunks_exact(2).all(|pair|
+            pair[0].play_side == PlaySide::TwoP && pair[1].play_side == PlaySide::OneP));
+
+        input.participants.truncate(2);
+        input.phases[0].bracket_type = "FIRST_TO_N_WINS".to_owned();
+        input.phases[0].first_to_n_wins = Some(serde_json::from_value(serde_json::json!({
+            "phaseSetCount": 3, "winsRequired": 2, "playerOneEntrantId": "p2"
+        })).unwrap());
+        let snapshot = crate::local_event::generate_local_snapshot(&input, "local-test", "local-test", "event").unwrap();
+        let meta = build_local_event_meta(&snapshot, &input, "12345678").unwrap();
         assert!(meta.set_play_sides.is_empty());
+        assert_eq!(snapshot.events[0].sets[0].slots[0].entrant_id.as_deref(), Some("p2"));
     }
 }
 
@@ -2091,6 +2162,35 @@ fn build_local_event_meta(
         .filter(|alias| !alias.is_empty())
         .map(str::to_owned);
     apply_local_registration_meta(event_meta, input)?;
+    let mut resolved_snapshot = snapshot.clone();
+    rebuild_progression_from_completed_sets(&mut resolved_snapshot);
+    let event = resolved_snapshot.events.first()
+        .ok_or_else(|| "ローカルイベントの生成結果にeventがありません。".to_owned())?;
+    if input.phases[0].bracket_type != "FIRST_TO_N_WINS" {
+        let method = normalize_event_management_meta(input.event_management.clone()).side_decision_method;
+        for set in event.sets.iter().filter(|set| {
+            set.phase_order == Some(1) && !set.is_bye && set.state != 3
+                && set.slots.len() == 2 && set.slots.iter().all(|slot| slot.entrant_id.is_some())
+        }) {
+            let upper_is_one_p = match method.as_str() {
+                "upper_2p" => false,
+                // Match resolveSidesByDecisionMethod in the frontend.
+                "random" => set.set_id.encode_utf16().fold(0_u32, |sum, ch| (sum + u32::from(ch)) % 9973) % 2 == 0,
+                _ => true,
+            };
+            for (slot, play_side) in set.slots.iter().zip(if upper_is_one_p {
+                [PlaySide::OneP, PlaySide::TwoP]
+            } else {
+                [PlaySide::TwoP, PlaySide::OneP]
+            }) {
+                local_meta.set_play_sides.push(SetPlaySideMeta {
+                    set_id: set.set_id.clone(),
+                    entrant_id: slot.entrant_id.clone().expect("ready matchup has two entrants"),
+                    play_side,
+                });
+            }
+        }
+    }
     Ok(local_meta)
 }
 

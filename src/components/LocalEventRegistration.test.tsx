@@ -9,6 +9,7 @@ import { LocalRegistrationCsvImport } from "./LocalRegistrationCsvImport";
 import { LocalRegistrationTwiplaImport } from "./LocalRegistrationTwiplaImport";
 import { LocalRegistrationTonamelImport } from "./LocalRegistrationTonamelImport";
 import { importRegistrationCsv, parseRegistrationCsv } from "../domain/localRegistrationCsv";
+import { SideDecisionSelect } from "./EventSetting";
 
 function csvImport(node: React.ReactNode): React.ReactElement<React.ComponentProps<typeof LocalRegistrationCsvImport>> {
   const found = findRegistrationImport(node);
@@ -76,6 +77,15 @@ function setup(draft: RegisteredLocalParticipant | null = null, settingDraft = s
 }
 
 describe("local registration editor", () => {
+  it("shows the side setting without bulk-apply or shuffle buttons", () => {
+    const html = renderToStaticMarkup(<LocalEventRegistration itemLists={[]}
+      registration={defaultLocalEventRegistration()} onChange={vi.fn()} onPendingChange={vi.fn()}
+      onImportEventName={vi.fn()} busy={false} />);
+    expect(html).toContain("1P/2P決定方法");
+    expect(html).not.toContain("Seedをシャッフル");
+    expect(html).not.toContain("全未確定試合に適用");
+  });
+
   it("shows each participant name and skill tier on the same list row", () => {
     const registration = {
       ...defaultLocalEventRegistration(),
@@ -96,6 +106,26 @@ describe("local registration editor", () => {
       registration={registration} onChange={vi.fn()} onPendingChange={vi.fn()} onImportEventName={vi.fn()} busy={false} />);
     expect(html).toContain(`class="event-list local-registration-list${count > 8 ? " scrollable" : ""}"`);
     expect(html.match(/class="event-list-item local-registration-player /g)).toHaveLength(count);
+  });
+
+  it("saves the selected side method without applying pending category edits", () => {
+    const changed = { ...setting, totalMaxCount: 2 };
+    const { tree, onChange } = setup(null, changed);
+    const findSideSelect = (node: React.ReactNode): React.ReactElement<React.ComponentProps<typeof SideDecisionSelect>> | undefined => {
+      for (const child of React.Children.toArray(node)) {
+        if (!React.isValidElement<{ children?: React.ReactNode }>(child)) continue;
+        if (child.type === SideDecisionSelect) return child as React.ReactElement<React.ComponentProps<typeof SideDecisionSelect>>;
+        const found = findSideSelect(child.props.children);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    const select = findSideSelect(tree);
+    expect(select).toBeDefined();
+    select?.props.onChange("upper_2p");
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      setting: { ...setting, sideDecisionMethod: "upper_2p" },
+    }));
   });
 
   it("clears all participants after confirmation while preserving category settings", async () => {

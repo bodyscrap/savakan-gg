@@ -80,7 +80,7 @@ describe("registration CSV", () => {
     const current = registration();
     const csv = parseRegistrationCsv("name,items\nAlice,unknown");
     const [player] = importRegistrationCsv(csv, { name: 0, categories: [1, null, null] }, current);
-    expect(canRegisterParticipant(player, current)).toBe(false);
+    expect(canRegisterParticipant(player, { ...current, requireItemSelections: true })).toBe(false);
     expect(canRegisterParticipant(player, { ...current, requireItemSelections: false })).toBe(true);
   });
 

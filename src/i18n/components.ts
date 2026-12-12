@@ -563,6 +563,8 @@ export const componentTranslations: Record<string, string> = {
   "エイリアス名を変更": "Change alias",
   "スナップショットを更新": "Update snapshot",
   "1P/2P決定方法": "1P/2P assignment",
+  "First to N wins の1Pはフェーズ設定で指定します。": "For First to N wins, select 1P in the phase settings.",
+  "作成時にSeedをSkill Tier順（同Tier内はランダム）で決定します。作成後はスナップショット設定で再シャッフル・入替できます。": "Seeds are assigned by skill tier (randomly within each tier) when the event is created. You can reshuffle or swap them afterwards in the snapshot settings.",
   "上側を1P": "Top player is 1P",
   "上側を2P": "Top player is 2P",
   "ランダム": "Random",

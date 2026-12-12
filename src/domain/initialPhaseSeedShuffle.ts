@@ -8,6 +8,19 @@ export type InitialPhaseSeedMappingEntry = {
   phaseGroupId?: string;
 };
 
+export function shuffleBySkillTier<T>(
+  entries: readonly T[],
+  skill: (entry: T) => number | null | undefined,
+  random: () => number = Math.random,
+): T[] {
+  const shuffled = [...entries];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+  }
+  return shuffled.sort((left, right) => (skill(right) ?? 0) - (skill(left) ?? 0));
+}
+
 function initialPhaseSeeds(event: EventSnapshot) {
   const firstPhase = [...(event.phases ?? [])]
     .filter((phase) => phase.phaseOrder !== null)
@@ -83,18 +96,11 @@ export function buildInitialPhaseSeedMapping(
     throw new Error(t("シャッフルできるプレイヤーSeedが2件以上ありません。"));
   }
 
-  const shuffledIds = entrantSeeds.map(({ seed }) => seed.seedId);
-  for (let index = shuffledIds.length - 1; index > 0; index -= 1) {
-    const target = Math.floor(random() * (index + 1));
-    [shuffledIds[index], shuffledIds[target]] = [shuffledIds[target], shuffledIds[index]];
-  }
-  const skillBySeedId = new Map(entrantSeeds.map(({ seed }) => [
-    seed.seedId,
-    skillByEntrantId?.get(seed.entrantId ?? "") ?? 0,
-  ]));
-  shuffledIds.sort((leftId, rightId) => (
-    (skillBySeedId.get(rightId) ?? 0) - (skillBySeedId.get(leftId) ?? 0)
-  ));
+  const shuffledIds = shuffleBySkillTier(
+    entrantSeeds,
+    ({ seed }) => skillByEntrantId?.get(seed.entrantId ?? ""),
+    random,
+  ).map(({ seed }) => seed.seedId);
   const positions = entrantSeeds
     .map(({ seed, phaseGroupId }) => ({ seedNum: seed.seedNum!, phaseGroupId }))
     .sort((left, right) => left.seedNum - right.seedNum);

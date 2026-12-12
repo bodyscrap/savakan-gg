@@ -4,6 +4,7 @@ import {
   type RegisteredLocalParticipant,
 } from "./localEventRegistration";
 import type { EventManagementMeta } from "./tournamentWorkspaceRepository";
+import { shuffleBySkillTier } from "./initialPhaseSeedShuffle";
 
 const setting: EventManagementMeta = {
   sideDecisionMethod: "upper_1p", totalMinCount: 1, totalMaxCount: 3,
@@ -15,6 +16,18 @@ function participant(items = ["A"]): RegisteredLocalParticipant {
 }
 
 describe("local event participant registration", () => {
+  it("shuffles within tiers and ranks unset skill with tier zero", () => {
+    const players = [
+      { ...participant(), entrantId: "low", skill: 0 },
+      { ...participant(), entrantId: "high-a", skill: 3 },
+      { ...participant(), entrantId: "unset", skill: null },
+      { ...participant(), entrantId: "high-b", skill: 3 },
+    ];
+    const result = shuffleBySkillTier(players, (player) => player.skill, () => 0);
+    expect(result.map((player) => player.entrantId)).toEqual(["high-a", "high-b", "unset", "low"]);
+    expect(players.map((player) => player.entrantId)).toEqual(["low", "high-a", "unset", "high-b"]);
+  });
+
   it("starts with an empty participant list and no required items", () => {
     const initial = defaultLocalEventRegistration();
     expect(initial.participants).toEqual([]);

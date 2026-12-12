@@ -287,7 +287,8 @@ function LocalEventSnapshotForm({
       {!senderUserId && <p className="meta">{t("ローカルeventの作成には送信者IDの設定が必要です。")}</p>}
     </section>
     <LocalEventRegistration itemLists={itemLists} registration={registration} onChange={onRegistrationChange}
-      busy={createBusy} onPendingChange={setRegistrationPending} onImportEventName={setLocalEventName} />
+      busy={createBusy} onPendingChange={setRegistrationPending} onImportEventName={setLocalEventName}
+      firstToNWinsSelected={firstToNWinsSelected} />
     <section className="panel create-layout-full">
       <h2>{t("フェーズ設定")}</h2>
       <label className="local-event-phase-count-field">{t("フェーズ数")}

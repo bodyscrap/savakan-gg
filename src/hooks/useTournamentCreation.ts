@@ -23,6 +23,7 @@ import {
   type CreateLocalEventSnapshotInput,
 } from "../domain/tournamentWorkspaceRepository";
 import { toApiSlug, toEventApiSlug, toSlugInput } from "../domain/slugUtils";
+import { shuffleBySkillTier } from "../domain/initialPhaseSeedShuffle";
 
 const EVENT_SNAPSHOT_PROGRESS_EVENT = "event_snapshot_progress";
 
@@ -274,7 +275,12 @@ export function useTournamentCreation({
         "同じ大会名・イベント名のローカルイベントが既に存在します。\n{p0} / {p1}\n\n上書き作成すると、既存の参加者・ブラケット・試合結果・配信開始記録を置き換えます。この操作は元に戻せません。上書き作成しますか？",
         { p0: existing.tournamentName, p1: existing.eventName },
       ))) return;
-      const workspace = await persistLocalEventSnapshot({ ...input, overwriteEventId: existing?.eventId });
+      // The backend seeds by skill tier and keeps this order within a tier.
+      const workspace = await persistLocalEventSnapshot({
+        ...input,
+        participants: shuffleBySkillTier(input.participants, (participant) => participant.skill),
+        overwriteEventId: existing?.eventId,
+      });
       const createdEvent = workspace.snapshot.events[0];
       if (!createdEvent) {
         throw new Error(t("作成したローカルeventのスナップショットを特定できませんでした。"));

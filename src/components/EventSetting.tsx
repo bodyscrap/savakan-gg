@@ -30,6 +30,20 @@ export type EventSettingCategoryUsage = {
 
 export type SideDecisionMethod = "upper_1p" | "upper_2p" | "random";
 
+export function SideDecisionSelect({ id, value, onChange, disabled = false }: {
+  id: string;
+  value: SideDecisionMethod;
+  onChange: (method: SideDecisionMethod) => void;
+  disabled?: boolean;
+}) {
+  return <select id={id} value={value} disabled={disabled}
+    onChange={(event) => onChange(event.currentTarget.value as SideDecisionMethod)}>
+    <option value="upper_1p">{t("上側を1P")}</option>
+    <option value="upper_2p">{t("上側を2P")}</option>
+    <option value="random">{t("ランダム")}</option>
+  </select>;
+}
+
 export type EventSettingProps = {
   seedSwap?: PlayerSeedSwapControls;
   event: {
@@ -258,15 +272,7 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
             <div className="setting-row">
               <div className="setting-row-fields side-decision">
                 <p className="setting-row-title">{t("1P/2P決定方法")}</p>
-                <select
-                  id="side-method"
-                  value={sideDecisionMethod}
-                  onChange={(e) => onSideDecisionMethodChange(e.currentTarget.value as SideDecisionMethod)}
-                >
-                  <option value="upper_1p">{t("上側を1P")}</option>
-                  <option value="upper_2p">{t("上側を2P")}</option>
-                  <option value="random">{t("ランダム")}</option>
-                </select>
+                <SideDecisionSelect id="side-method" value={sideDecisionMethod} onChange={onSideDecisionMethodChange} />
                 <button type="button" className="ghost" disabled={busy} onClick={onApplySideDecisionMethod}>{t("全未確定試合に適用")}</button>
               </div>
             </div>
