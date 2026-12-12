@@ -1173,7 +1173,8 @@ button:disabled {
   align-items: start;
 }
 
-.tournament-manager-left-stack {
+.tournament-manager-left-stack,
+.tournament-manager-right-stack {
   display: grid;
   gap: 0.75rem;
 }
@@ -1233,6 +1234,17 @@ button:disabled {
   padding-right: 0.15rem;
 }
 
+.entrant-list-search {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.5rem 0;
+}
+
+.entrant-list-search input {
+  min-width: 0;
+  width: 100%;
+}
+
 .entrant-list-meta-row {
   display: flex;
   align-items: baseline;
@@ -1249,6 +1261,13 @@ button:disabled {
 
 .entrant-list-skill {
   flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.entrant-list-seed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -2786,6 +2805,10 @@ button:disabled {
 
 .seed-swap-toolbar {
   margin: 0.8rem 0;
+}
+
+.seed-settings .seed-swap-toolbar {
+  margin: 0;
 }
 
 .seed-swap-target {
@@ -4397,6 +4420,21 @@ li {
 
 .entrant-meta-field-row button {
   margin-bottom: 0.02rem;
+}
+
+.entrant-meta-skill-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.entrant-meta-skill-row label {
+  width: calc(5ch + 3rem);
+}
+
+.entrant-meta-skill-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 .entrant-meta-actions {

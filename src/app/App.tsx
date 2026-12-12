@@ -1327,6 +1327,7 @@ function App() {
     handleTotalItemMinChange,
     handleTotalItemMaxChange,
     removeItemListSettings,
+    savePlayerDisplaySetting,
     saveEventManagementSetting,
   } = useEventManagementSettings({
     selectedEventSettingKey,
@@ -2704,6 +2705,11 @@ function App() {
   }
 
   async function shuffleSelectedEventInitialSeeds() {
+    if (busy) return;
+    if (!seedSwapActive) {
+      setError(t("試合が開始済み、または入替モードが無効です。"));
+      return;
+    }
     if (!selectedEvent || !canShuffleSelectedInitialSeeds) {
       setError(t("試合が開始済み、またはシャッフル可能なSeedがありません。"));
       return;
@@ -2864,6 +2870,7 @@ function App() {
               tournamentName: snapshot?.name ?? "-",
               eventName: selectedEvent?.name ?? "",
               busy,
+              playerDisplayReady: eventMgmtSettingsReady,
               canUpdateSnapshot: toApiSlug(slug) !== "" && selectedEventMeta?.origin !== "local",
               eventAliasDraft,
               initialSeedPhaseName: selectedEvent?.phases
@@ -2880,7 +2887,7 @@ function App() {
                   .map((seed) => seed.entrantId)
                   .filter((entrantId): entrantId is string => Boolean(entrantId))).size
                 : 0,
-              canShuffleInitialSeeds: !seedSwapActive && canShuffleSelectedInitialSeeds,
+              canShuffleInitialSeeds: canShuffleSelectedInitialSeeds,
               canRestoreInitialSeeds: !seedSwapActive && canRestoreSelectedInitialSeeds,
               isLocalEvent: selectedEventMeta?.origin === "local",
             }}
@@ -2924,7 +2931,7 @@ function App() {
               onCategoryAllowDuplicatesChange: handleCategorySlotAllowDuplicatesChange,
               onTotalItemMinChange: handleTotalItemMinChange,
               onTotalItemMaxChange: handleTotalItemMaxChange,
-              onUseAliasNameChange: setUseAliasName,
+              onUseAliasNameChange: (enabled) => void savePlayerDisplaySetting(enabled),
               onRefreshPlayerDisplay: () => void refreshPlayerDisplay(),
               onSaveEventManagementSetting: saveEventManagementSetting,
               onSelectEntrant: setSelectedTournamentEntrantId,

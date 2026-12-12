@@ -5,6 +5,7 @@ import {
   shouldHydrateEventManagementSettings,
   useEventManagementSettings,
 } from "./useEventManagementSettings";
+import type { EventManagementMeta } from "./useTournamentWorkspace";
 
 vi.mock("react", { spy: true });
 afterEach(() => vi.restoreAllMocks());
@@ -12,6 +13,64 @@ afterEach(() => vi.restoreAllMocks());
 describe("event management settings hydration", () => {
   it("hydrates when settings become ready for a new event", () => {
     expect(shouldHydrateEventManagementSettings(true, "tournament::event-2", "tournament::event-1")).toBe(true);
+  });
+
+  describe("player display setting persistence", () => {
+    function setup(setting: EventManagementMeta | null, saveEventManagementMeta = vi.fn().mockResolvedValue(undefined)) {
+      const setters = Array.from({ length: 11 }, () => vi.fn());
+      const values = [{}, {}, true, "random", ["draft", "", ""], [2, 0, 0], [3, 0, 0], [true, false, false], 2, 3, false];
+      for (const [index, value] of values.entries()) {
+        vi.mocked(React.useState).mockReturnValueOnce([value, setters[index]]);
+      }
+      vi.mocked(React.useRef).mockReturnValue({ current: null });
+      vi.mocked(React.useMemo).mockImplementation((factory) => factory());
+      vi.mocked(React.useEffect).mockImplementation(() => {});
+      const setBusy = vi.fn();
+      const setError = vi.fn();
+      const setMessage = vi.fn();
+      const settings = useEventManagementSettings({
+        selectedEventSettingKey: "test::event",
+        selectedEvent: { eventId: "event", name: "Event", sets: [] },
+        selectedEventMeta: { eventId: "event", eventName: "Event", eventAlias: null, entrants: [], eventManagement: setting },
+        slug: "test", itemLists: [], saveEventManagementMeta, setBusy, setError, setMessage,
+      });
+      return { settings, setters, saveEventManagementMeta, setBusy, setError, setMessage };
+    }
+
+    it("saves only the display choice against committed settings, not unsaved drafts", async () => {
+      const committed: EventManagementMeta = {
+        sideDecisionMethod: "upper_2p",
+        itemListSnapshots: [{ id: "saved", name: "Saved", categoryName: "Game", items: ["A"] }],
+        categoryMinCounts: [1], categoryMaxCounts: [2], totalMinCount: 1, totalMaxCount: 2,
+        useAliasName: false,
+      };
+      const test = setup(committed);
+      await test.settings.savePlayerDisplaySetting(true);
+      expect(test.saveEventManagementMeta).toHaveBeenCalledWith({
+        slug: "tournament/test", eventId: "event", eventName: "Event",
+        setting: { ...committed, useAliasName: true },
+      });
+      expect(test.setters[10]).toHaveBeenCalledWith(true);
+      expect(test.setters[1]).not.toHaveBeenCalled();
+      expect(test.setBusy.mock.calls).toEqual([[true], [false]]);
+    });
+
+    it("does not commit drafts when no management settings have been saved", async () => {
+      const test = setup(null);
+      await test.settings.savePlayerDisplaySetting(true);
+      expect(test.saveEventManagementMeta).toHaveBeenCalledWith(expect.objectContaining({
+        setting: { sideDecisionMethod: "upper_1p", itemListSnapshots: [], totalMinCount: 0, totalMaxCount: 3, useAliasName: true },
+      }));
+    });
+
+    it("keeps the previous checkbox state and reports a failed save", async () => {
+      const test = setup(null, vi.fn().mockRejectedValue(new Error("save failed")));
+      await test.settings.savePlayerDisplaySetting(true);
+      expect(test.setters[10]).not.toHaveBeenCalled();
+      expect(test.setError).toHaveBeenLastCalledWith("Error: save failed");
+      expect(test.setMessage).not.toHaveBeenCalledWith("プレイヤー表示の設定を保存しました。");
+      expect(test.setBusy).toHaveBeenLastCalledWith(false);
+    });
   });
 
   it("clears every deleted list from event settings and the active category draft", () => {

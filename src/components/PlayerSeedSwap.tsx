@@ -14,7 +14,10 @@ export type PlayerSeedSwapControls = {
 
 const dragType = "application/x-savakan-player-seed";
 
-export function PlayerSeedSwapToggle({ controls }: { controls?: PlayerSeedSwapControls }) {
+export function PlayerSeedSwapToggle({ controls, showDescription = true }: {
+  controls?: PlayerSeedSwapControls;
+  showDescription?: boolean;
+}) {
   if (!controls) return null;
   return (
     <div className="seed-swap-toolbar">
@@ -22,11 +25,11 @@ export function PlayerSeedSwapToggle({ controls }: { controls?: PlayerSeedSwapCo
         disabled={controls.busy || !controls.available} onClick={controls.onToggle}>
         {t("プレイヤー入替モード")}: {controls.active ? "ON" : "OFF"}
       </button>
-      {controls.active && <p className="meta">{t("プレイヤーをドラッグして入れ替えます。入替中はスコアを編集できません。")}</p>}
-      {!controls.active && <p className="meta">{controls.requiresSeedReport
+      {showDescription && controls.active && <p className="meta">{t("プレイヤーをドラッグして入れ替えます。入替中はスコアを編集できません。")}</p>}
+      {showDescription && !controls.active && <p className="meta">{controls.requiresSeedReport
         ? t("全setが未開始またはReset済みで、未報告の試合結果がない場合のみ入替できます。")
         : t("試合開始前の初期Phaseのみ入替できます。不戦勝は開始済みに含みません。")}</p>}
-      {controls.requiresSeedReport && <p className="meta">{t("入替後は入替モードをOFFにし、結果報告でSeed変更をstart.ggへ反映してください。")}</p>}
+      {showDescription && controls.requiresSeedReport && <p className="meta">{t("入替後は入替モードをOFFにし、結果報告でSeed変更をstart.ggへ反映してください。")}</p>}
     </div>
   );
 }

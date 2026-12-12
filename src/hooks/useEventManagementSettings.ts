@@ -392,6 +392,39 @@ export function useEventManagementSettings({
     setCategorySlotAllowDuplicates((current) => current.map((value, index) => ids.has(categorySlotListIds[index]) ? false : value));
   }
 
+  async function savePlayerDisplaySetting(enabled: boolean) {
+    if (selectedEventSettingKey === "" || !selectedEvent) {
+      setError(t("先にイベントを選択してください。"));
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await saveEventManagementMeta({
+        slug: normalizeApiSlug(slug),
+        eventId: selectedEvent.eventId,
+        eventName: selectedEvent.name,
+        setting: {
+          ...(selectedEventMeta?.eventManagement ?? {
+            sideDecisionMethod: "upper_1p",
+            itemListSnapshots: [],
+            totalMinCount: 0,
+            totalMaxCount: 3,
+          }),
+          useAliasName: enabled,
+        },
+      });
+      setUseAliasName(enabled);
+      setMessage(t("プレイヤー表示の設定を保存しました。"));
+    } catch (error) {
+      setError(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveEventManagementSetting() {
     if (selectedEventSettingKey === "" || !selectedEvent) {
       setError(t("先にイベントを選択してください。"));
@@ -504,6 +537,7 @@ export function useEventManagementSettings({
     handleTotalItemMinChange,
     handleTotalItemMaxChange,
     removeItemListSettings,
+    savePlayerDisplaySetting,
     saveEventManagementSetting,
   };
 }

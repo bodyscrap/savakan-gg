@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { t } from "../i18n";
 import type { ItemListConfig } from "../domain/itemList";
 import { YoutubeChapters } from "./YoutubeChapters";
@@ -38,6 +39,7 @@ export type EventSettingProps = {
     tournamentName: string;
     eventName: string;
     busy: boolean;
+    playerDisplayReady: boolean;
     canUpdateSnapshot: boolean;
     eventAliasDraft: string;
     initialSeedPhaseName: string;
@@ -101,12 +103,80 @@ export type EventSettingProps = {
   };
 };
 
+export function EntrantList({ entrants, selectedEntrantId, onSelectEntrant, seedSwap }: {
+  entrants: EventSettingEntrant[];
+  selectedEntrantId: string;
+  onSelectEntrant: (entrantId: string) => void;
+  seedSwap?: PlayerSeedSwapControls;
+}) {
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLowerCase();
+  const filteredEntrants = entrants.filter((entrant) =>
+    entrant.entrantName.toLowerCase().includes(search) || entrant.aliasName.toLowerCase().includes(search));
+  const displayedEntrants = seedSwap?.active
+    ? filteredEntrants.sort((left, right) =>
+      seedSwap.positions.findIndex((position) => position.entrantId === left.entrantId)
+      - seedSwap.positions.findIndex((position) => position.entrantId === right.entrantId))
+    : filteredEntrants;
+
+  return <>
+    <label className="entrant-list-search">
+      <span className="meta">{t("参加者検索")}</span>
+      <input type="search" value={query} onChange={(e) => setQuery(e.currentTarget.value)}
+        placeholder={t("プレイヤー名 / エイリアス名で検索")} autoComplete="off" />
+    </label>
+    {displayedEntrants.length === 0 ? (
+      <p className="meta">{t("検索条件に一致する参加者がいません。")}</p>
+    ) : (
+      <div className={`event-list player-list-scroll ${displayedEntrants.length > 8 ? "enabled" : ""}`}>
+        {displayedEntrants.map((entrant) => {
+          const isSelected = selectedEntrantId === entrant.entrantId;
+          const positions = seedSwap?.positions.filter((position) => position.entrantId === entrant.entrantId) ?? [];
+          return (
+            <PlayerSeedSwapTarget key={entrant.entrantId} controls={seedSwap} entrantId={entrant.entrantId}>
+              <article
+                className={`event-list-item ${isSelected ? "selected" : ""}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectEntrant(entrant.entrantId)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectEntrant(entrant.entrantId);
+                  }
+                }}
+              >
+                <h4>{entrant.entrantName}</h4>
+                <div className="entrant-list-meta-row">
+                  <span className="meta entrant-list-skill">{t("Skill Tier")}: {entrant.skill ?? "-"}</span>
+                  {positions.map((position) => (
+                    <span className="meta entrant-list-seed" key={position.phaseGroupId}
+                      title={`Pool ${position.poolName} / Seed ${position.seedNum}`}>
+                      Pool {position.poolName} / Seed {position.seedNum}
+                    </span>
+                  ))}
+                </div>
+                {entrant.aliasName.trim() !== "" && (
+                  <div className="entrant-list-meta-row">
+                    <span className="meta entrant-list-alias">{entrant.aliasName}</span>
+                  </div>
+                )}
+              </article>
+            </PlayerSeedSwapTarget>
+          );
+        })}
+      </div>
+    )}
+  </>;
+}
+
 export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: EventSettingProps) {
   const {
     hasSelectedEvent,
     tournamentName,
     eventName,
     busy,
+    playerDisplayReady,
     canUpdateSnapshot,
     eventAliasDraft,
     initialSeedPhaseName,
@@ -150,11 +220,6 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
     onSavePlayerSelections,
     onEntrantAliasNameChange,
   } = actions;
-  const displayedEntrants = seedSwap?.active
-    ? [...selectedEventEntrants].sort((left, right) =>
-      seedSwap.positions.findIndex((position) => position.entrantId === left.entrantId)
-      - seedSwap.positions.findIndex((position) => position.entrantId === right.entrantId))
-    : selectedEventEntrants;
   return (
     <section className="panel">
       {!hasSelectedEvent ? (
@@ -208,20 +273,6 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
               </div>
             </div>
 
-            <div className="setting-row">
-              <p className="setting-row-title">{t("プレイヤー表示")}</p>
-              <div className="setting-row-fields player-display">
-                <label className="setting-checkbox" htmlFor="use-player-alias-name">
-                  <input
-                    id="use-player-alias-name"
-                    type="checkbox"
-                    checked={useAliasName}
-                    onChange={(e) => onUseAliasNameChange(e.currentTarget.checked)}
-                  />{t("エイリアス名を使う")}</label>
-                <button type="button" className="ghost" disabled={busy} onClick={onRefreshPlayerDisplay}>{t("プレイヤー表示を更新")}</button>
-              </div>
-            </div>
-
             <details className="item-category-settings">
             <summary><h3>{t("アイテム選択カテゴリの設定")}</h3></summary>
             <div className="tournament-settings">
@@ -232,22 +283,23 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
             </details>
 
             <div className="setting-row save">
-              <p className="meta">{t("1P/2P決定方法、プレイヤー表示、アイテム選択カテゴリの設定を適用して保存します。")}</p>
-              <button type="button" className="ghost" onClick={onSaveEventManagementSetting}>{t("設定の適用&保存")}</button>
+              <p className="meta">{t("1P/2P決定方法とアイテム選択カテゴリの設定を適用して保存します。")}</p>
+              <button type="button" className="ghost" disabled={busy} onClick={onSaveEventManagementSetting}>{t("設定の適用&保存")}</button>
             </div>
           </div>
 
-          <div className="setting-row" style={{ marginTop: "0.9rem" }}>
-            <p className="setting-row-title">{t("初期PhaseのプレイヤーSeedシャッフル")}</p>
-            <div className="setting-row-fields single" style={{ gridTemplateColumns: "minmax(220px, 1fr) auto auto" }}>
-              <p className="meta" style={{ gridColumn: "1 / -1" }}>{t("登録したSkill Tier順に並べ、同Tier内はランダムにSeed配置します。")}</p>
-              <p className="meta">{isLocalEvent
-                ? t("対象: {value1} / {value2}人。 試合開始前のみ実行できます。不戦勝は開始済みに含みません。", { value1: initialSeedPhaseName || "-", value2: initialSeedEntrantCount })
-                : t("対象: {value1} / {value2}人。 試合開始前のみ実行でき、結果報告時にstart.ggへSeedを反映します。", { value1: initialSeedPhaseName || "-", value2: initialSeedEntrantCount })}</p>
+          <section className="setting-row seed-settings" style={{ marginTop: "0.9rem" }}>
+            <h3>{t("Seed設定")}</h3>
+            <p className="meta">{t("対象: {value1} / {value2}人。入替モードONでドラッグによる入替か、Skill Tier順のシャッフル（同Tier内はランダム）ができます。スコア編集・復元はOFF時のみ。", { value1: initialSeedPhaseName || "-", value2: initialSeedEntrantCount })}</p>
+            <p className="meta">{isLocalEvent
+              ? t("試合開始前のみ操作できます（不戦勝を除く）。")
+              : t("全試合が未開始・Reset済みで未報告結果がない場合のみ操作できます。変更はOFF後の結果報告でstart.ggへ反映します。")}</p>
+            <div className="entrant-meta-actions">
+              <PlayerSeedSwapToggle controls={seedSwap} showDescription={false} />
               <button
                 type="button"
                 className="ghost"
-                disabled={busy || !canShuffleInitialSeeds}
+                disabled={busy || !seedSwap?.active || !seedSwap.available || seedSwap.busy || !canShuffleInitialSeeds}
                 onClick={onShuffleInitialSeeds}
               >{t("Seedをシャッフル")}</button>
               <button
@@ -257,50 +309,17 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
                 onClick={onRestoreInitialSeeds}
               >{t("スナップショット時に戻す")}</button>
             </div>
-          </div>
-
-          <PlayerSeedSwapToggle controls={seedSwap} />
-          {selectedEventEntrants.length === 0 ? (
-            <p className="meta" style={{ marginTop: "0.75rem" }}>{t("参加者が見つかりません。")}</p>
-          ) : (
-            <div className="tournament-manager-grid" style={{ marginTop: "0.8rem" }}>
+          </section>
+          <div className="tournament-manager-grid" style={{ marginTop: "0.8rem" }}>
+            {selectedEventEntrants.length === 0 ? (
+              <p className="meta">{t("参加者が見つかりません。")}</p>
+            ) : (
               <div className="tournament-manager-left-stack">
                 <section className="panel" style={{ padding: "0.75rem" }}>
                   <h3>{t("参加者一覧({count} 人)", { count: selectedEventEntrants.length })}</h3>
                   <p className="meta">{t("メタ情報の保存数: {value1}", { value1: selectedEventMetaEntrantCount })}</p>
-                  <div className={`event-list player-list-scroll ${selectedEventEntrants.length > 8 ? "enabled" : ""}`}>
-                    {displayedEntrants.map((entrant) => {
-                      const isSelected = selectedEntrantId === entrant.entrantId;
-                      return (
-                        <PlayerSeedSwapTarget key={entrant.entrantId} controls={seedSwap} entrantId={entrant.entrantId}>
-                        <article
-                          className={`event-list-item ${isSelected ? "selected" : ""}`}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => onSelectEntrant(entrant.entrantId)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onSelectEntrant(entrant.entrantId);
-                            }
-                          }}
-                        >
-                          <h4>{entrant.entrantName}</h4>
-                          {seedSwap?.positions.filter((position) => position.entrantId === entrant.entrantId)
-                            .map((position) => <p className="meta" key={position.entrantId}>
-                              Pool {position.poolName} / Seed {position.seedNum}
-                            </p>)}
-                          {(entrant.aliasName.trim() !== "" || entrant.skill != null) && (
-                            <div className="entrant-list-meta-row">
-                              {entrant.aliasName.trim() !== "" && <span className="meta entrant-list-alias">{entrant.aliasName}</span>}
-                              {entrant.skill != null && <span className="meta entrant-list-skill">{t("Skill Tier")}: {entrant.skill}</span>}
-                            </div>
-                          )}
-                        </article>
-                        </PlayerSeedSwapTarget>
-                      );
-                    })}
-                  </div>
+                  <EntrantList key={`${event.slug}:${event.eventId}`} entrants={selectedEventEntrants}
+                    selectedEntrantId={selectedEntrantId} onSelectEntrant={onSelectEntrant} seedSwap={seedSwap} />
                 </section>
 
                 <section className="panel" style={{ padding: "0.75rem" }}>
@@ -311,9 +330,11 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
                   />
                 </section>
               </div>
-
+            )}
+            <div className="tournament-manager-right-stack">
+              {selectedEventEntrants.length > 0 && (
               <section className="panel" style={{ padding: "0.75rem" }}>
-                <h3>{t("選択プレイヤー設定")}</h3>
+                <h3>{t("プレイヤー情報の設定")}</h3>
                 {selectedEntrantId === "" ? (
                   <p className="meta">{t("プレイヤーを選択してください。")}</p>
                 ) : (
@@ -329,11 +350,11 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
                             autoComplete="off"
                           />
                         </label>
-                        <button type="button" disabled={!canSavePlayerMeta} onClick={onSavePlayerAliasName}>
-                          {t("エイリアス名を保存")}
+                        <button type="button" aria-label={t("エイリアス名を保存")} disabled={!canSavePlayerMeta} onClick={onSavePlayerAliasName}>
+                          {t("保存")}
                         </button>
                       </div>
-                      <div className="entrant-meta-field-row">
+                      <div className="entrant-meta-field-row entrant-meta-skill-row">
                         <label className="meta">{t("Skill Tier")}
                           <input
                             type="number"
@@ -344,20 +365,21 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
                             placeholder={t("未設定")}
                           />
                         </label>
-                        <button type="button" disabled={!canSavePlayerMeta || skillTierErrors.length > 0} onClick={onSavePlayerSkillTier}>
-                          {t("Skill Tierを保存")}
+                        {playerMeta.canRestoreSkillTier && (
+                          <button type="button" disabled={!canSavePlayerMeta} onClick={actions.onRestorePlayerSkillTier}>
+                            {t("スナップショットに同期")}
+                          </button>
+                        )}
+                        <button type="button" aria-label={t("Skill Tierを保存")} disabled={!canSavePlayerMeta || skillTierErrors.length > 0} onClick={onSavePlayerSkillTier}>
+                          {t("保存")}
                         </button>
                       </div>
-                      {playerMeta.canRestoreSkillTier && (
-                        <button type="button" disabled={!canSavePlayerMeta} onClick={actions.onRestorePlayerSkillTier}>
-                          {t("Skill Tierを最新の取り込み値に戻す")}
-                        </button>
-                      )}
                       <p className="meta">{t("大きい値ほど高Skillとして扱い、未設定は0として扱います。")}</p>
                       {playerMeta.canRestoreSkillTier && (
                         <p className="meta">{t("start.ggのSkill Tierは初期値として取り込みます。再取得時も編集値は維持し、復元先だけを最新の取り込み値に更新します。")}</p>
                       )}
                       {skillTierErrors.length > 0 && <p className="meta error-text">{skillTierErrors.join(" ")}</p>}
+                      <h3>{t("アイテム選択")}</h3>
                       <PlayerItemSelectionFields key={selectedEntrantId} slots={configuredCategorySlots} selections={draftSelectionsBySlot}
                         onAdd={actions.onAddDraftSelection} onRemove={actions.onRemoveDraftSelection} />
                     </div>
@@ -369,15 +391,30 @@ export function EventSetting({ event, rules, playerMeta, actions, seedSwap }: Ev
                     )}
 
                     <div className="entrant-meta-actions" style={{ marginTop: "0.6rem" }}>
-                      <button type="button" disabled={!canSavePlayerMeta || validationErrors.length > 0} onClick={onSavePlayerSelections}>
-                        {t("アイテムの選択状態を保存")}
+                      <button type="button" aria-label={t("アイテムの選択状態を保存")} disabled={!canSavePlayerMeta || validationErrors.length > 0} onClick={onSavePlayerSelections}>
+                        {t("保存")}
                       </button>
                     </div>
                   </>
                 )}
               </section>
+              )}
+              <section className="panel" style={{ padding: "0.75rem" }}>
+                <h3>{t("プレイヤー表示")}</h3>
+                <div className="setting-row-fields player-display">
+                  <label className="setting-checkbox" htmlFor="use-player-alias-name">
+                    <input
+                      id="use-player-alias-name"
+                      type="checkbox"
+                      checked={useAliasName}
+                      disabled={busy || !playerDisplayReady}
+                      onChange={(e) => onUseAliasNameChange(e.currentTarget.checked)}
+                    />{t("エイリアス名を使う")}</label>
+                  <button type="button" className="ghost" disabled={busy} onClick={onRefreshPlayerDisplay}>{t("プレイヤー表示を更新")}</button>
+                </div>
+              </section>
             </div>
-          )}
+          </div>
           <YoutubeChapters
             key={`${event.slug}:${event.eventId}`}
             slug={event.slug}
