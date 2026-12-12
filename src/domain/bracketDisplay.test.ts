@@ -196,6 +196,48 @@ describe("bracket source labels", () => {
 });
 
 describe("double-elimination bracket lane order", () => {
+  it("positions a 64-player bracket in alphabetic set sequence beyond Z", () => {
+    const makeSet = (index: number, round: number, sourceIds: string[] = []): SetSnapshot => ({
+      setId: `set-${index}`,
+      identifier: formatAlphabetSequence(index),
+      fullRoundText: `Winners Round ${round}`,
+      round,
+      phaseName: "Bracket",
+      phaseGroupName: "A",
+      phaseOrder: 1,
+      phaseGroupDisplayIdentifier: "A",
+      state: 1,
+      winnerId: null,
+      entrant1Source: sourceIds[0] ? { sourceType: "set", typeId: sourceIds[0], condition: "winner", conditionString: null } : null,
+      entrant2Source: sourceIds[1] ? { sourceType: "set", typeId: sourceIds[1], condition: "winner", conditionString: null } : null,
+      slots: [],
+    });
+    const first = Array.from({ length: 32 }, (_, index) => makeSet(index, 1));
+    const second = Array.from({ length: 16 }, (_, index) => makeSet(
+      32 + index, 2, [first[index * 2].setId, first[index * 2 + 1].setId],
+    ));
+    const third = Array.from({ length: 8 }, (_, index) => makeSet(
+      48 + index, 3, [second[index * 2].setId, second[index * 2 + 1].setId],
+    ));
+    const columns = buildPositionedRoundColumns(buildRoundColumns([...third, ...second, ...first].reverse()), "winners");
+    const positions = columns.map((column) => column.positionedSets.map(({ y }) => y));
+
+    expect(columns[0].positionedSets.map(({ set }) => set.identifier))
+      .toEqual(Array.from({ length: 32 }, (_, index) => formatAlphabetSequence(index)));
+    expect(positions[0]).toEqual(Array.from({ length: 32 }, (_, index) => 10 + index * 106));
+    expect(positions[1]).toEqual(Array.from({ length: 16 }, (_, index) => 63 + index * 212));
+    expect(positions[2]).toEqual(Array.from({ length: 8 }, (_, index) => 169 + index * 424));
+  });
+
+  it("preserves natural sorting for mixed-format identifiers", () => {
+    const sets: SetSnapshot[] = ["B1", "AA", "A2", "A10"].map((identifier) => ({
+      setId: identifier, identifier, round: 1, fullRoundText: "Round 1", slots: [],
+      phaseName: null, phaseGroupName: null, phaseOrder: null, phaseGroupDisplayIdentifier: null,
+      state: 1, winnerId: null, entrant1Source: null, entrant2Source: null,
+    }));
+    expect(buildRoundColumns(sets)[0].sets.map((set) => set.identifier)).toEqual(["A2", "A10", "AA", "B1"]);
+  });
+
   it("reverse-positions a local first round from its Winners Round 2 sources", () => {
     const firstRoundSeedPairs = [[16, 17], [13, 20], [12, 21], [15, 18], [14, 19], [11, 22]];
     const firstRoundSetIds = ["2", "6", "8", "10", "14", "16"];

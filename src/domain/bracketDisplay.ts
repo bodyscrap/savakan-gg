@@ -548,11 +548,12 @@ export function buildBracketSectionsForView(input: {
     ? buildPositionedRoundColumns(winnersSection.columns, "winners")
     : [];
   for (const column of positionedWinnersColumns) {
+    const alphabeticIdentifiers = usesAlphabeticIdentifierSequence(column.positionedSets.map(({ set }) => set));
     const orderedSets = [...column.positionedSets].sort((left, right) => {
       const leftIdentifier = left.set.identifier?.trim() ?? "";
       const rightIdentifier = right.set.identifier?.trim() ?? "";
       if (leftIdentifier !== "" && rightIdentifier !== "") {
-        return leftIdentifier.localeCompare(rightIdentifier, "en", { numeric: true })
+        return compareIdentifiers(leftIdentifier, rightIdentifier, alphabeticIdentifiers)
           || left.y - right.y;
       }
       return left.y - right.y;
@@ -997,11 +998,21 @@ export function isDisplayableSet(set: SetSnapshot, event: EventSnapshot | null):
   return phaseGroupSetIds.includes(set.setId);
 }
 
-export function compareSetsForStableLane(left: SetSnapshot, right: SetSnapshot): number {
+function usesAlphabeticIdentifierSequence(sets: SetSnapshot[]): boolean {
+  const identifiers = sets.map((set) => set.identifier?.trim() ?? "").filter(Boolean);
+  return identifiers.length > 0 && identifiers.every((identifier) => /^[A-Z]+$/.test(identifier));
+}
+
+function compareIdentifiers(left: string, right: string, alphabeticSequence: boolean): number {
+  return (alphabeticSequence ? left.length - right.length : 0)
+    || left.localeCompare(right, "en", { numeric: true });
+}
+
+export function compareSetsForStableLane(left: SetSnapshot, right: SetSnapshot, alphabeticSequence = false): number {
   const leftIdentifier = left.identifier?.trim() ?? "";
   const rightIdentifier = right.identifier?.trim() ?? "";
   if (leftIdentifier !== "" && rightIdentifier !== "") {
-    return leftIdentifier.localeCompare(rightIdentifier, "en", { numeric: true })
+    return compareIdentifiers(leftIdentifier, rightIdentifier, alphabeticSequence)
       || left.setId.localeCompare(right.setId, "ja");
   }
 
@@ -1083,7 +1094,6 @@ export function buildRoundColumns(sets: SetSnapshot[]): RoundColumn[] {
 
     if (found) {
       found.sets.push(set);
-      found.sets.sort(compareSetsForStableLane);
       continue;
     }
 
@@ -1095,6 +1105,11 @@ export function buildRoundColumns(sets: SetSnapshot[]): RoundColumn[] {
       sets: [set],
     });
     seq += 1;
+  }
+
+  for (const column of map.values()) {
+    const alphabeticIdentifiers = usesAlphabeticIdentifierSequence(column.sets);
+    column.sets.sort((left, right) => compareSetsForStableLane(left, right, alphabeticIdentifiers));
   }
 
   return [...map.values()].sort((a, b) => {

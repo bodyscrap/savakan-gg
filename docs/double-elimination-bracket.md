@@ -66,6 +66,8 @@ Losers側は、敗者の重複進出や消失を避けるため、roundの位置
 2. 同数の最大roundが複数ある場合は、表示順で先にあるroundを基準にします。
 3. 多くのDEでは最大roundはRound 1またはRound 2ですが、配置関数はこの2つに限定せず、実際に最大のroundを基準にします。
 
+英大文字のみのidentifierは`A`〜`Z`、`AA`〜`AZ`、`BA`の順に並べます。数字などを含むidentifierが同じroundにある場合は従来の自然順を使います。
+
 ### sourceに基づく配置
 
 - 基準roundより前のroundは、次roundからsource接続を逆にたどって配置します。特にRound 2が最大の場合、Round 1のsetをRound 2 setのwinner sourceに対応させます。
