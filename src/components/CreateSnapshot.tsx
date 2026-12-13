@@ -505,6 +505,9 @@ function LocalEventSnapshotForm({
         ? t("2〜512人の参加者を登録し、全員のアイテム選択を完了してください。")
         : t("2〜512人の参加者を登録してください。")}</p>}
       {phasePlayerErrors.length > 0 && <p className="meta error-text">{phasePlayerErrors.join(" ")}</p>}
+      {registrationPending && <p className="meta error-text">{t("参加者の編集・取り込み、またはアイテム選択の設定が完了していません。保存・適用するか、キャンセルしてください。")}</p>}
+      {!canCreateLocalSnapshot && <p className="meta error-text">{t("ローカルeventの作成には送信者IDの設定が必要です。")}</p>}
+      {(localTournamentName.trim() === "" || localEventName.trim() === "") && <p className="meta error-text">{t("tournament名とevent名を入力してください。")}</p>}
     </section>
   </>;
 }

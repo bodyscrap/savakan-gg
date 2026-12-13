@@ -259,6 +259,12 @@ describe("local registration editor", () => {
     expect(onChange.mock.calls[0][0].participants[0].selectionsConfirmed).toBe(false);
   });
 
+  it("blocks creation only for unsaved participant edits, not for a merely selected participant", () => {
+    expect(setup(player).onPendingChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(setup({ ...player, name: "Alice edited" }).onPendingChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(setup({ ...player, categorySelections: [["B"], [], []] }).onPendingChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("deletes the selected participant", () => {
     const { controls, onChange } = setup(player);
     controls.find((button) => button.label === "参加者を削除")?.click?.();

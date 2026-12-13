@@ -38,8 +38,20 @@ export function LocalEventRegistration({ itemLists, registration, onChange, busy
   const openTonamelImportRef = useRef<(() => void) | null>(null);
   const importPending = csvPending || twiplaPending || tonamelPending;
   const settingsChanged = JSON.stringify(settingDraft) !== JSON.stringify(registration.setting);
-  const editing = participantDraft !== null;
+  const savedParticipant = participantDraft
+    ? registration.participants.find((player) => player.entrantId === participantDraft.entrantId) : undefined;
+  // Selecting a participant only opens the editor; creation is blocked once there are unsaved edits.
+  const editing = participantDraft !== null && (
+    participantDraft.name !== (savedParticipant?.name ?? "")
+    || skillTierDraft.trim() !== (savedParticipant?.skill == null ? "" : String(savedParticipant.skill))
+    || JSON.stringify(participantDraft.categorySelections)
+      !== JSON.stringify(savedParticipant?.categorySelections ?? emptyCategorySelections()));
   useEffect(() => onPendingChange(settingsChanged || editing || importPending), [settingsChanged, editing, importPending, onPendingChange]);
+  const participantCount = registration.participants.length;
+  useEffect(() => {
+    // The owner clears the list after a successful creation; close the editor left open for a removed participant.
+    if (participantCount === 0 && participantDraft !== null) setDraft(null);
+  }, [participantCount]);
   useEffect(() => {
     const dialog = importSourceDialogRef.current;
     if (importSourceDialogOpen) dialog?.showModal();

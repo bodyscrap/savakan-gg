@@ -110,6 +110,8 @@ export const componentTranslations: Record<string, string> = {
   "送信者ID": "Sender ID",
   "ローカルeventではPlayer 1などの仮名を作成します。作成後にエイリアスを編集できます。": "Local events use placeholder names such as Player 1. You can edit aliases after creation.",
   "ローカルeventの作成には送信者IDの設定が必要です。": "Set a sender ID before creating a local event.",
+  "参加者の編集・取り込み、またはアイテム選択の設定が完了していません。保存・適用するか、キャンセルしてください。": "Participant editing, importing, or item selection settings are not finished. Save or apply them, or cancel.",
+  "tournament名とevent名を入力してください。": "Enter the tournament name and event name.",
   "フェーズ設定": "Phase settings",
   "Phase {p0}": "Phase {p0}",
   "フェーズ名": "Phase name",

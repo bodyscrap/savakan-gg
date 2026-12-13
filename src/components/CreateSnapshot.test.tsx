@@ -37,6 +37,7 @@ function mockLocalPhaseState(
   selectionsConfirmed = true,
   grandFinalReset = true,
   winsRequired = 10,
+  registrationPending = false,
 ) {
   const phases: LocalEventPhaseConfig[] = Array.from({ length: 3 }, (_, index) => ({
     name: `Custom phase ${index + 1}`,
@@ -68,7 +69,7 @@ function mockLocalPhaseState(
     };
   const states: unknown[] = [
     "local", "Tournament", "Event", "Alias", false,
-    phaseCount, null, phases, false,
+    phaseCount, null, phases, registrationPending,
   ];
   for (const state of states) {
     vi.mocked(React.useState).mockImplementationOnce(() => [state, vi.fn()]);
@@ -341,6 +342,16 @@ describe("local event phase settings", () => {
       ? '<button type="button" disabled="">ローカルeventを作成</button>'
       : '<button type="button">ローカルeventを作成</button>');
     expect(html).toContain("選択未完了");
+  });
+
+  it("explains why creation is unavailable while registration changes are pending", () => {
+    const reason = "参加者の編集・取り込み、またはアイテム選択の設定が完了していません。";
+    mockLocalPhaseState(1, "DOUBLE_ELIMINATION", 8);
+    expect(renderToStaticMarkup(snapshotElement())).not.toContain(reason);
+    mockLocalPhaseState(1, "DOUBLE_ELIMINATION", 8, 1, false, true, true, true, 10, true);
+    const html = renderToStaticMarkup(snapshotElement());
+    expect(html).toContain('<button type="button" disabled="">ローカルeventを作成</button>');
+    expect(html).toContain(reason);
   });
 
   describe.each([1, 2, 3])("creation with %i phase(s)", (phaseCount) => {
