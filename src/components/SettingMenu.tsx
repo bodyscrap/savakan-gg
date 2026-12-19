@@ -7,6 +7,14 @@ export type SettingsNetworkCandidate = {
 const REFRESH_NETWORK_CANDIDATES_OPTION = "__refresh_network_candidates__";
 
 type SettingsScreenProps = {
+  checkUpdatesOnStartup: boolean;
+  onCheckUpdatesOnStartupChange: (checked: boolean) => void;
+  updateAvailable: boolean;
+  updateChecking: boolean;
+  updateInstalling: boolean;
+  updateStatus: string;
+  updateError: string;
+  onUpdateApp: () => void;
   disableLocalCommunication: boolean;
   onDisableLocalCommunicationChange: (checked: boolean) => void;
   senderNameDraft: string;
@@ -51,6 +59,14 @@ type SettingsScreenProps = {
 };
 
 export function SettingsScreen({
+  checkUpdatesOnStartup,
+  onCheckUpdatesOnStartupChange,
+  updateAvailable,
+  updateChecking,
+  updateInstalling,
+  updateStatus,
+  updateError,
+  onUpdateApp,
   disableLocalCommunication,
   onDisableLocalCommunicationChange,
   senderNameDraft,
@@ -96,6 +112,29 @@ export function SettingsScreen({
   const language = useLanguage();
   return (
     <>
+      <section className="panel">
+        <h2>{t("アプリの更新")}</h2>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={checkUpdatesOnStartup}
+            onChange={(event) => onCheckUpdatesOnStartupChange(event.currentTarget.checked)}
+          />
+          {t("起動時に更新をチェック")}
+        </label>
+        <div className="call-list-settings-actions">
+          <button type="button" onClick={onUpdateApp} disabled={updateChecking || updateInstalling}>
+            {updateChecking
+              ? t("更新を確認中...")
+              : updateInstalling
+                ? t("更新をインストールしています...")
+                : t("アプリを更新")}
+          </button>
+          {updateAvailable && <span className="tab-count-badge tab-count-badge--update">{t("更新あり")}</span>}
+        </div>
+        {updateStatus && <p className="meta">{updateStatus}</p>}
+        {updateError && <p className="message error">{updateError}</p>}
+      </section>
       <section className="panel">
         <label htmlFor="ui-language-select">
           <span className="meta">{t("言語 / Language")}</span>

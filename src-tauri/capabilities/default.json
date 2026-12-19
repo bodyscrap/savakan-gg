@@ -12,6 +12,7 @@
         { "path": "$APPDATA/overlay-presets/preset-*" }
       ]
     },
-    "dialog:default"
+    "dialog:default",
+    "updater:default"
   ]
 }

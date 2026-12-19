@@ -69,6 +69,7 @@ type AppShellProps = {
   otherDeviceCallCount: number;
   receivedPlayingCount: number;
   pendingDqRequestCount: number;
+  updateAvailable: boolean;
   sidebarSummary: SidebarSummary;
   headerContent?: ReactNode;
   message: string;
@@ -84,6 +85,7 @@ export function AppShell({
   otherDeviceCallCount,
   receivedPlayingCount,
   pendingDqRequestCount,
+  updateAvailable,
   sidebarSummary,
   headerContent,
   message,
@@ -166,6 +168,17 @@ export function AppShell({
                     title={t("受信した未処理DQ申請 {value1}件", { value1: pendingDqRequestCount })}
                   >
                     {pendingDqRequestCount >= 10 ? "9+" : pendingDqRequestCount}
+                  </span>
+                </span>
+              )}
+              {tab.id === "settings" && updateAvailable && (
+                <span className="tab-count-badges">
+                  <span
+                    className="tab-count-badge tab-count-badge--update"
+                    aria-label={t("アプリの更新があります")}
+                    title={t("アプリの更新があります")}
+                  >
+                    !
                   </span>
                 </span>
               )}

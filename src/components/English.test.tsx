@@ -36,6 +36,14 @@ const request: FeatureMessage = {
 };
 
 const settingsProps: ComponentProps<typeof SettingsScreen> = {
+  checkUpdatesOnStartup: true,
+  onCheckUpdatesOnStartupChange: noop,
+  updateAvailable: false,
+  updateChecking: false,
+  updateInstalling: false,
+  updateStatus: "",
+  updateError: "",
+  onUpdateApp: noop,
   disableLocalCommunication: false,
   onDisableLocalCommunicationChange: noop,
   senderNameDraft: "送信者・日本語 {value1}",
@@ -87,6 +95,8 @@ describe("English component rendering", () => {
     expect(html).toContain('<option value="ja">日本語</option>');
     expect(html).toContain('<option value="en" selected="">English</option>');
     expect(html).toContain("Sender settings");
+    expect(html).toContain("Check for updates on startup");
+    expect(html).toContain("Update app");
     expect(html).toContain("Network device");
     expect(html).toContain("Mobile input sync settings");
     expect(html).toContain("Call list settings");
@@ -112,6 +122,7 @@ describe("English component rendering", () => {
         otherDeviceCallCount={2}
         receivedPlayingCount={3}
         pendingDqRequestCount={4}
+        updateAvailable={true}
         sidebarSummary={{ name: "設定", slug: "tournament/日本語" }}
         message=""
         error=""
@@ -128,6 +139,7 @@ describe("English component rendering", () => {
     expect(html).toContain("2 calls from other devices");
     expect(html).toContain("3 received playing notifications");
     expect(html).toContain("4 pending DQ requests received");
+    expect(html).toContain('aria-label="An app update is available"');
     expect(html).toContain("Idle");
     expect(html).toContain("大会のユーザーデータ");
   });

@@ -56,6 +56,22 @@ npm run build
 cd src-tauri && cargo check
 ```
 
+## アプリの自動更新
+
+Windows版はTauriのNSISセットアップ形式で配布します。既存の単体exeを直接更新する方式ではないため、利用者は最初にGitHub Releasesの`*-setup.exe`を実行してインストールしてください。
+
+更新版をビルドする前に、`.tauri/savakan-gg.key`の署名秘密鍵を使える状態にします。このフォルダは`.gitignore`対象です。秘密鍵をGitへ追加せず、GitHub Actionsからビルドする場合はリポジトリのActions Secret `TAURI_SIGNING_PRIVATE_KEY` に安全に登録してください。秘密鍵を紛失すると、同じ公開鍵を使う既存インストールへ更新を配布できません。
+
+PowerShellでローカルビルドする場合:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = "$PWD\.tauri\savakan-gg.key"
+npm run tauri build -- --bundles nsis
+Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY
+```
+
+各GitHub Releaseには、生成されたNSISセットアップexeと同名の`.sig`、および`latest.json`を添付します。`latest.json`の`platforms.windows-x86_64.url`にはそのReleaseのセットアップexe URLを、`signature`には対応する`.sig`ファイルの内容を設定してください。アプリは`https://github.com/bodyscrap/savakan-gg/releases/latest/download/latest.json`を参照します。署名なしのexeやJSONだけでは更新されません。
+
 ## 実装上の注意
 
 - デスクトップ版ではTauriのdialogプラグインが`window.confirm`を非同期処理に置き換えます。確認が必要な操作は必ず`await window.confirm(...)`で結果を待ち、キャンセル時には削除・上書き・送信などを実行しないでください。

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   normalizeBracketZoomLevel,
   normalizeMobileInputPollingMs,
+  readStoredBooleanPreference,
   writeStoredBooleanPreference,
 } from "./useAppPreferences";
 
@@ -27,6 +28,14 @@ describe("application preference normalization", () => {
 
     expect(setItem).toHaveBeenCalledWith("call-lock", "true");
     vi.unstubAllGlobals();
+  });
+
+  it("defaults startup update checks to enabled unless explicitly disabled", () => {
+    vi.stubGlobal("window", { localStorage: { getItem: () => null } });
+    expect(readStoredBooleanPreference("check-updates", true)).toBe(true);
+
+    vi.stubGlobal("window", { localStorage: { getItem: () => "false" } });
+    expect(readStoredBooleanPreference("check-updates", true)).toBe(false);
   });
 });
 
