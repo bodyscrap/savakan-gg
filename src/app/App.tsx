@@ -23,6 +23,7 @@ import {
   normalizeMobileInputPollingMs,
   useAppPreferences,
 } from "../hooks/useAppPreferences";
+import { useAppUpdater } from "../hooks/useAppUpdater";
 import { toApiSlug, toEventApiSlug } from "../domain/slugUtils";
 import { SettingsScreen } from "../components/SettingMenu";
 import { SenderUserList } from "../components/SenderUserList";
@@ -288,7 +289,10 @@ function App() {
     setDisableOwnCallActions,
     disableOtherCallActions,
     setDisableOtherCallActions,
+    checkUpdatesOnStartup,
+    setCheckUpdatesOnStartup,
   } = useAppPreferences();
+  const appUpdater = useAppUpdater(checkUpdatesOnStartup);
   const {
     senderProfile,
     senderProfileReady,
@@ -2788,6 +2792,7 @@ function App() {
       otherDeviceCallCount={unresolvedCallRootCounts.otherDeviceCalls}
       receivedPlayingCount={unresolvedCallRootCounts.receivedPlaying}
       pendingDqRequestCount={pendingDqRequests.length}
+      updateAvailable={appUpdater.updateAvailable}
       sidebarSummary={snapshot
         ? { name: selectedSummaryName, slug: snapshot.slug, eventCount: snapshot.events.length }
         : selectedSidebarItem
@@ -3237,6 +3242,14 @@ function App() {
 
         {activeTab === "settings" && (
           <SettingsScreen
+            checkUpdatesOnStartup={checkUpdatesOnStartup}
+            onCheckUpdatesOnStartupChange={setCheckUpdatesOnStartup}
+            updateAvailable={appUpdater.updateAvailable}
+            updateChecking={appUpdater.isChecking}
+            updateInstalling={appUpdater.isInstalling}
+            updateStatus={appUpdater.status}
+            updateError={appUpdater.error}
+            onUpdateApp={() => void appUpdater.checkForUpdates(true)}
             disableLocalCommunication={disableLocalCommunication}
             onDisableLocalCommunicationChange={(checked) => {
               setDisableLocalCommunication(checked);

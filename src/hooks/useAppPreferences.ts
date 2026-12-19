@@ -11,8 +11,9 @@ const MOBILE_INPUT_POLLING_MS_STORAGE_KEY = "savakan-gg.mobile-input-polling-ms.
 const LOCAL_COMMUNICATION_DISABLED_STORAGE_KEY = "savakan-gg.local-communication-disabled.v1";
 const CALL_LIST_OWN_ACTIONS_DISABLED_STORAGE_KEY = "savakan-gg.call-list-own-actions-disabled.v1";
 const CALL_LIST_OTHER_ACTIONS_DISABLED_STORAGE_KEY = "savakan-gg.call-list-other-actions-disabled.v1";
+const CHECK_UPDATES_ON_STARTUP_STORAGE_KEY = "savakan-gg.check-updates-on-startup.v1";
 
-function readStoredBoolean(key: string, fallback = false): boolean {
+export function readStoredBooleanPreference(key: string, fallback = false): boolean {
   try {
     if (typeof window === "undefined") {
       return fallback;
@@ -76,10 +77,13 @@ export function useAppPreferences() {
   const [mobileInputPollingMs, setMobileInputPollingMs] = useState(MOBILE_INPUT_POLLING_MS_DEFAULT);
   const [disableLocalCommunication, setDisableLocalCommunication] = useState(false);
   const [disableOwnCallActions, setDisableOwnCallActions] = useState(
-    () => readStoredBoolean(CALL_LIST_OWN_ACTIONS_DISABLED_STORAGE_KEY),
+    () => readStoredBooleanPreference(CALL_LIST_OWN_ACTIONS_DISABLED_STORAGE_KEY),
   );
   const [disableOtherCallActions, setDisableOtherCallActions] = useState(
-    () => readStoredBoolean(CALL_LIST_OTHER_ACTIONS_DISABLED_STORAGE_KEY),
+    () => readStoredBooleanPreference(CALL_LIST_OTHER_ACTIONS_DISABLED_STORAGE_KEY),
+  );
+  const [checkUpdatesOnStartup, setCheckUpdatesOnStartup] = useState(
+    () => readStoredBooleanPreference(CHECK_UPDATES_ON_STARTUP_STORAGE_KEY, true),
   );
 
   function updateDisableOwnCallActions(value: boolean) {
@@ -90,6 +94,11 @@ export function useAppPreferences() {
   function updateDisableOtherCallActions(value: boolean) {
     setDisableOtherCallActions(value);
     writeStoredBooleanPreference(CALL_LIST_OTHER_ACTIONS_DISABLED_STORAGE_KEY, value);
+  }
+
+  function updateCheckUpdatesOnStartup(value: boolean) {
+    setCheckUpdatesOnStartup(value);
+    writeStoredBooleanPreference(CHECK_UPDATES_ON_STARTUP_STORAGE_KEY, value);
   }
 
   function changeMobileInputPollingMs(value: unknown) {
@@ -185,5 +194,7 @@ export function useAppPreferences() {
     setDisableOwnCallActions: updateDisableOwnCallActions,
     disableOtherCallActions,
     setDisableOtherCallActions: updateDisableOtherCallActions,
+    checkUpdatesOnStartup,
+    setCheckUpdatesOnStartup: updateCheckUpdatesOnStartup,
   };
 }

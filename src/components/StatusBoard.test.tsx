@@ -149,6 +149,7 @@ describe("feature-only navigation and call cards", () => {
     const html = renderToStaticMarkup(
       <AppShell appVersion="" activeTab="bracket" onTabSelect={vi.fn()}
         otherDeviceCallCount={3} receivedPlayingCount={2} pendingDqRequestCount={4}
+        updateAvailable={false}
         sidebarSummary={null} message="" error="" statusProgresses={[]}><span /></AppShell>,
     );
     expect(html).toContain("呼出リスト");

@@ -200,6 +200,10 @@ body {
   background: #d97706;
 }
 
+.tab-count-badge--update {
+  background: #ef4444;
+}
+
 .tab-trigger:hover {
   background: #1f2937;
   color: #ffffff;
