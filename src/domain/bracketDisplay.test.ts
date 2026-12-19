@@ -46,6 +46,43 @@ describe("bracket source labels", () => {
     expect(sections[0].columns.some((column) => column.title === "Grand Final Reset")).toBe(enabled);
   });
 
+  it("aligns a Grand Final Reset set with its Grand Final set", () => {
+    const makeSet = (
+      setId: string,
+      fullRoundText: string,
+      round: number,
+      sources: string[] = [],
+    ): SetSnapshot => ({
+      setId,
+      fullRoundText,
+      round,
+      phaseName: "Phase 1",
+      phaseGroupName: "Pool 1",
+      phaseOrder: 1,
+      phaseGroupDisplayIdentifier: "1",
+      state: 1,
+      winnerId: null,
+      entrant1Source: sources[0]
+        ? { sourceType: "set", typeId: sources[0], condition: "winner", conditionString: null }
+        : null,
+      entrant2Source: sources[1]
+        ? { sourceType: "set", typeId: sources[1], condition: "loser", conditionString: null }
+        : null,
+      slots: [],
+    });
+    const columns = buildPositionedRoundColumns(buildRoundColumns([
+      makeSet("w1-a", "Winners Round 1", 1),
+      makeSet("w1-b", "Winners Round 1", 1),
+      makeSet("gf", "Grand Final", 2, ["w1-a", "missing-loser-source"]),
+      makeSet("gf-reset", "Grand Final Reset", 3, ["gf", "w1-b"]),
+    ]), "winners");
+    const positionBySetId = new Map(
+      columns.flatMap((column) => column.positionedSets.map(({ set, y }) => [set.setId, y] as const)),
+    );
+
+    expect(positionBySetId.get("gf-reset")).toBe(positionBySetId.get("gf"));
+  });
+
   it("uses a non-empty alias only when alias display is enabled", () => {
     expect(resolveEntrantDisplayName("Player", "Alias", true)).toBe("Alias");
     expect(resolveEntrantDisplayName("Player", "Alias", false)).toBe("Player");
@@ -423,6 +460,55 @@ describe("double-elimination bracket lane order", () => {
     expect(y("l4-0")).toBe(y("l3-0"));
     expect(y("l4-1")).toBe(y("l3-1"));
     expect(y("l5-0")).toBe((y("l4-0") + y("l4-1")) / 2);
+  });
+
+  it("uses explicit set sources instead of inferring extra links from repeated entrants", () => {
+    const makeSet = (
+      setId: string,
+      round: number,
+      sources: string[] = [],
+      entrantIds: string[] = [],
+    ): SetSnapshot => ({
+      setId,
+      fullRoundText: `Losers Round ${Math.abs(round)}`,
+      round,
+      phaseName: "Bracket",
+      phaseGroupName: "Pool 1",
+      phaseOrder: 1,
+      phaseGroupDisplayIdentifier: "1",
+      state: 1,
+      winnerId: null,
+      entrant1Source: sources[0]
+        ? { sourceType: "set", typeId: sources[0], condition: "winner", conditionString: null }
+        : null,
+      entrant2Source: sources[1]
+        ? { sourceType: "set", typeId: sources[1], condition: "loser", conditionString: null }
+        : null,
+      slots: entrantIds.map((entrantId) => ({
+        entrantId,
+        entrantName: entrantId,
+        seedId: null,
+        seedNum: null,
+        score: null,
+      })),
+    });
+    const columns = buildPositionedRoundColumns(buildRoundColumns([
+      makeSet("n", -1, [], ["n-player"]),
+      makeSet("o", -1, [], ["o-player", "q-player"]),
+      makeSet("m", -1, [], ["m-player"]),
+      makeSet("q", -2, ["n", "w-q"], ["n-player", "q-player"]),
+      makeSet("p", -2, ["m", "w-p"], ["m-player"]),
+      makeSet("s", -3, ["q", "w-s"], ["q-player", "historic-player"]),
+      makeSet("r", -3, ["p", "w-r"]),
+      makeSet("t", -4, ["r", "w-t"], ["t-player"]),
+      makeSet("u", -5, ["t", "w-u"], ["t-player", "historic-player"]),
+    ]), "losers");
+    const yBySetId = new Map(
+      columns.flatMap((column) => column.positionedSets.map(({ set, y }) => [set.setId, y] as const)),
+    );
+
+    expect(yBySetId.get("q")).toBe(yBySetId.get("n"));
+    expect(yBySetId.get("u")).toBe(yBySetId.get("t"));
   });
 
   it("alternates the Winners-side merge order in successive Losers rounds", () => {

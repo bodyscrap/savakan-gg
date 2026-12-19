@@ -71,6 +71,62 @@ describe("bracket dialog player display names", () => {
     expect(html).toContain("ドローを確定");
     expect(match.slots[0].entrantName).toBe("Original One");
   });
+
+  it("allows clearing a direct winner but keeps the toggle disabled for completed sets", () => {
+    const props: ComponentProps<typeof MatchDetailDialog> = {
+      match,
+      isLive: false,
+      completed: false,
+      matchupReady: true,
+      busy: false,
+      overlayBusy: false,
+      scoreInputDisabled: true,
+      scoreEditLocked: false,
+      directWinnerId: "entrant-1",
+      displayPlayersBySide: false,
+      onDisplayPlayersBySideChange: noop,
+      randomNotice: null,
+      players: match.slots.map((slot, index) => ({
+        key: slot.entrantId!,
+        slot,
+        entrantId: slot.entrantId,
+        entrantName: slot.entrantName,
+        side: index === 0 ? "1P" : "2P",
+        scoreValue: "",
+        otherEntrantId: match.slots[1 - index]?.entrantId ?? null,
+      })),
+      callNotices: [],
+      calledEntrantIds: [],
+      hasUnresolvedCalls: false,
+      canResolveCalls: false,
+      callingEntrantId: "",
+      isDqDraft: false,
+      overlayActive: false,
+      overlayVisibilityOverrides: {},
+      onClose: noop,
+      onSwapSides: noop,
+      onRandomizeSides: noop,
+      onScoreAdjust: noop,
+      onScoreChange: noop,
+      onToggleWinner: noop,
+      onSetDq: noop,
+      onCall: noop,
+      onDiscardDraft: noop,
+      onResetSet: noop,
+      onSaveDraft: noop,
+      onResolveCalls: noop,
+      onToggleOverlay: noop,
+      onConfirm: noop,
+    };
+    const getClearButton = (html: string) => html.match(/<button[^>]*>解除<\/button>/)?.[0] ?? "";
+    const activeButton = getClearButton(renderToStaticMarkup(<MatchDetailDialog {...props} />));
+    const completedButton = getClearButton(renderToStaticMarkup(
+      <MatchDetailDialog {...props} completed />,
+    ));
+
+    expect(activeButton).not.toContain("disabled");
+    expect(completedButton).toContain('disabled=""');
+  });
 });
 
 describe("all snapshot restore seed choice", () => {

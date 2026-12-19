@@ -182,6 +182,7 @@ export function MatchDetailDialog({
         <div className="dialog-players">
           {players.map((player) => {
             const { slot, entrantId, otherEntrantId } = player;
+            const isDirectWinner = directWinnerId === entrantId;
 
             return (
               <article
@@ -224,10 +225,16 @@ export function MatchDetailDialog({
                       <button
                         type="button"
                         className="ghost tiny"
-                        disabled={scoreInputDisabled}
+                        disabled={
+                          busy
+                          || completed
+                          || !matchupReady
+                          || hasUnresolvedCalls
+                          || (scoreInputDisabled && !isDirectWinner)
+                        }
                         onClick={() => onToggleWinner(entrantId, otherEntrantId)}
                       >
-                        {directWinnerId === entrantId ? t("解除") : "Win"}
+                        {isDirectWinner ? t("解除") : "Win"}
                       </button>
                     )}
                     {otherEntrantId && (

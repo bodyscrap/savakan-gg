@@ -43,11 +43,43 @@ function sourceSetIdsForSet(set: SetSnapshot): string[] {
     .filter((setId): setId is string => Boolean(setId && setId.trim() !== ""));
 }
 
+function hasSourceMetadata(set: SetSnapshot): boolean {
+  return Boolean(set.entrant1Source || set.entrant2Source);
+}
+
+function sourceIndexesForSet(
+  set: SetSnapshot,
+  setIndexBySetId: Map<string, number>,
+  setIndexByEntrantId: Map<string, number>,
+): number[] {
+  const sourceSetIds = sourceSetIdsForSet(set);
+  if (sourceSetIds.length > 0) {
+    return Array.from(new Set(
+      sourceSetIds
+        .map((sourceSetId) => setIndexBySetId.get(sourceSetId))
+        .filter((value): value is number => value !== undefined),
+    ));
+  }
+  if (hasSourceMetadata(set)) {
+    return [];
+  }
+  return Array.from(new Set(
+    set.slots
+      .map((slot) => (slot.entrantId ? setIndexByEntrantId.get(slot.entrantId) : undefined))
+      .filter((value): value is number => value !== undefined),
+  ));
+}
+
 function setsConnected(left: SetSnapshot, right: SetSnapshot): boolean {
-  return sourceSetIdsForSet(left).includes(right.setId)
-    || sourceSetIdsForSet(right).includes(left.setId)
-    || left.slots.some((slot) => slot.entrantId !== null
-      && right.slots.some((other) => other.entrantId === slot.entrantId));
+  if (sourceSetIdsForSet(left).includes(right.setId)
+    || sourceSetIdsForSet(right).includes(left.setId)) {
+    return true;
+  }
+  if (hasSourceMetadata(left) || hasSourceMetadata(right)) {
+    return false;
+  }
+  return left.slots.some((slot) => slot.entrantId !== null
+    && right.slots.some((other) => other.entrantId === slot.entrantId));
 }
 
 function incomingWinnersLoserSourceOrder(
@@ -132,12 +164,11 @@ function buildLosersRoundPositions(
   });
 
   return currentColumnSets.map((set, currentIndex) => {
-    const sourceIndexes = Array.from(new Set([
-      ...sourceSetIdsForSet(set).map((sourceSetId) => previousSetIndexBySetId.get(sourceSetId)),
-      ...set.slots.map((slot) => (
-        slot.entrantId ? previousSetIndexByEntrantId.get(slot.entrantId) : undefined
-      )),
-    ].filter((value): value is number => value !== undefined))).sort((left, right) => left - right);
+    const sourceIndexes = sourceIndexesForSet(
+      set,
+      previousSetIndexBySetId,
+      previousSetIndexByEntrantId,
+    ).sort((left, right) => left - right);
 
     if (sourceIndexes.length >= 2) {
       const first = sourceIndexes[0];
@@ -175,12 +206,11 @@ function buildPreviousLosersRoundPositions(
 
   const currentIndexesByPreviousIndex = previousColumnSets.map(() => [] as number[]);
   currentColumnSets.forEach((set, currentIndex) => {
-    const previousIndexes = new Set([
-      ...sourceSetIdsForSet(set).map((sourceSetId) => previousSetIndexBySetId.get(sourceSetId)),
-      ...set.slots.map((slot) => (
-        slot.entrantId ? previousSetIndexByEntrantId.get(slot.entrantId) : undefined
-      )),
-    ].filter((value): value is number => value !== undefined));
+    const previousIndexes = sourceIndexesForSet(
+      set,
+      previousSetIndexBySetId,
+      previousSetIndexByEntrantId,
+    );
 
     for (const previousIndex of previousIndexes) {
       currentIndexesByPreviousIndex[previousIndex]?.push(currentIndex);
@@ -246,10 +276,12 @@ function buildPositionsFromPreviousRounds(
       const position = positionBySetId.get(sourceSetId);
       if (position !== undefined) sourcePositions.push(position);
     }
-    for (const slot of set.slots) {
-      if (!slot.entrantId) continue;
-      const position = positionByEntrantId.get(slot.entrantId);
-      if (position && !sourceSetIds.has(position.setId)) sourcePositions.push(position.position);
+    if (!hasSourceMetadata(set)) {
+      for (const slot of set.slots) {
+        if (!slot.entrantId) continue;
+        const position = positionByEntrantId.get(slot.entrantId);
+        if (position && !sourceSetIds.has(position.setId)) sourcePositions.push(position.position);
+      }
     }
     if (sourcePositions.length >= 2) return (sourcePositions[0] + sourcePositions[1]) / 2;
     return sourcePositions[0] ?? null;
@@ -324,12 +356,11 @@ function buildWinnersExpandedRoundPositions(
       mappedRight = mappedLeft < previousCount - 1 ? mappedLeft + 1 : mappedLeft - 1;
     }
 
-    const sourceIndexes = Array.from(new Set([
-      ...sourceSetIdsForSet(set).map((sourceSetId) => previousSetIndexBySetId.get(sourceSetId)),
-      ...set.slots.map((slot) => (
-        slot.entrantId ? previousSetIndexByEntrantId.get(slot.entrantId) : undefined
-      )),
-    ].filter((value): value is number => value !== undefined))).sort((left, right) => left - right);
+    const sourceIndexes = sourceIndexesForSet(
+      set,
+      previousSetIndexBySetId,
+      previousSetIndexByEntrantId,
+    ).sort((left, right) => left - right);
 
     const unresolvedSlotCount = set.slots.filter((slot) => slot.entrantId === null).length;
 
@@ -452,6 +483,23 @@ function fitPositionsToAvailableLanes(
     occupied.push(selected);
   }
   return fitted;
+}
+
+function isGrandFinalResetColumn(column: RoundColumn): boolean {
+  const title = column.title.trim();
+  const normalizedTitle = title.toLowerCase();
+  return normalizedTitle.includes("reset")
+    || title.includes("リセット")
+    || /(^|\s|\()gfr(\s|\)|$)/i.test(title);
+}
+
+function isGrandFinalColumn(column: RoundColumn): boolean {
+  const title = column.title.trim();
+  const normalizedTitle = title.toLowerCase();
+  return !isGrandFinalResetColumn(column)
+    && (normalizedTitle.includes("grand final")
+      || title.includes("グランド")
+      || /(^|\s|\()gf(\s|\)|$)/i.test(title));
 }
 
 export function buildPositionedRoundColumns(
@@ -603,6 +651,19 @@ export function buildPositionedRoundColumns(
     }
 
     const previousPositions = resolvedPositions[columnIndex - 1];
+    if (
+      sectionKey === "winners"
+      && previousColumn
+      && isGrandFinalColumn(previousColumn)
+      && isGrandFinalResetColumn(column)
+      && previousPositions.length > 0
+    ) {
+      resolvedPositions[columnIndex] = column.sets.map((_, index) => (
+        previousPositions[index] ?? previousPositions[0]!
+      ));
+      continue;
+    }
+
     const fallbackPositions =
       previousColumn && previousColumn.sets.length > 0
         ? sectionKey === "losers"

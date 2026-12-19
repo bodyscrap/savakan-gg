@@ -72,6 +72,8 @@ Losers側は、敗者の重複進出や消失を避けるため、roundの位置
 
 - 基準roundより前のroundは、次roundからsource接続を逆にたどって配置します。特にRound 2が最大の場合、Round 1のsetをRound 2 setのwinner sourceに対応させます。
 - 基準roundより後のroundは、直前roundだけでなく、必要ならさらに前のroundまでset sourceと解決済みentrantをたどります。
+- 明示されたset sourceがある場合はsource接続を優先し、entrant IDの一致を追加の接続として扱いません。entrant IDによる推定はsource metadataがない場合のfallbackに限ります。
+- Grand Final ResetはGrand Finalと同じY位置に配置します。
 - 接続元が1つなら、その接続元setと同じY位置に置きます。
 - 接続元が2つなら、2つの接続元setのY位置の中間に置きます。Winners敗者とLosers勝者が合流するsetも、このsource関係を使って位置を決めます。
 - set source IDをseed IDと混同しないよう、sourceの種類・解決済みset ID・winner/loser条件を確認します。数値が同じという理由だけでseedをset sourceとして扱いません。
