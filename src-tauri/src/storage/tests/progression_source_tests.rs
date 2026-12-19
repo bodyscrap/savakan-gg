@@ -327,11 +327,11 @@ fn startgg_connections_override_local_placement_and_reset_rules() {
 }
 
 #[test]
-fn local_double_elimination_advances_qualified_placements_to_next_phase() {
+fn local_double_elimination_pools_advance_their_top_two_standings_to_next_phase() {
     let input = serde_json::from_value(serde_json::json!({
         "tournamentName": "Local",
-        "eventName": "Two phases",
-        "participants": (1..=4).map(|index| serde_json::json!({
+        "eventName": "Multiple pools",
+        "participants": (1..=8).map(|index| serde_json::json!({
             "entrantId": format!("player-{index}"),
             "name": format!("Player {index}"),
             "categorySelections": [[], [], []]
@@ -344,22 +344,15 @@ fn local_double_elimination_advances_qualified_placements_to_next_phase() {
         "phases": [
             {
                 "name": "Phase 1",
-                "poolCount": 1,
+                "poolCount": 2,
                 "qualifiersPerPool": 2,
                 "bracketType": "DOUBLE_ELIMINATION",
+                "grandFinalReset": false,
                 "tiebreakOrder": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"],
                 "enabledTiebreakRules": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"]
             },
             {
                 "name": "Phase 2",
-                "poolCount": 1,
-                "qualifiersPerPool": 2,
-                "bracketType": "DOUBLE_ELIMINATION",
-                "tiebreakOrder": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"],
-                "enabledTiebreakRules": ["TOTAL_SETS_WON", "GAME_RATIO", "HEAD_TO_HEAD"]
-            },
-            {
-                "name": "Phase 3",
                 "poolCount": 1,
                 "qualifiersPerPool": 0,
                 "bracketType": "SINGLE_ELIMINATION",
@@ -372,121 +365,111 @@ fn local_double_elimination_advances_qualified_placements_to_next_phase() {
     let mut snapshot =
         crate::local_event::generate_local_snapshot(&input, "local-test", "local-test", "event")
             .expect("local event should generate");
-    let event = &snapshot.events[0];
-    let grand_final = event
-        .sets
+    let source_groups = snapshot.events[0]
+        .phase_groups
         .iter()
-        .find(|set| set.phase_order == Some(1) && set.full_round_text == "Grand Final")
-        .unwrap();
-    let grand_final_id = grand_final.set_id.clone();
-    let qualified_seeds = event.phase_groups[1].seeds.clone();
-    assert_eq!(qualified_seeds.len(), 2);
-    assert_eq!(
-        grand_final.winner_progression_seed_id.as_deref(),
-        Some(qualified_seeds[0].seed_id.as_str())
-    );
-    assert_eq!(
-        grand_final.loser_progression_seed_id.as_deref(),
-        Some(qualified_seeds[1].seed_id.as_str())
-    );
-    let phase_two_grand_final = event
-        .sets
-        .iter()
-        .find(|set| set.phase_order == Some(2) && set.full_round_text == "Grand Final")
-        .unwrap();
-    assert_eq!(
-        phase_two_grand_final.winner_progression_seed_id.as_deref(),
-        Some(snapshot.events[0].phase_groups[2].seeds[0].seed_id.as_str())
-    );
-
-    let grand_final = snapshot.events[0]
-        .sets
-        .iter_mut()
-        .find(|set| set.set_id == grand_final_id)
-        .unwrap();
-    grand_final.winner_progression_seed_id = None;
-    grand_final.winner_progression_id = None;
-    grand_final.loser_progression_seed_id = None;
-    grand_final.loser_progression_id = None;
-    grand_final.slots[0].entrant_id = Some("player-1".to_owned());
-    grand_final.slots[0].entrant_name = "Player 1".to_owned();
-    grand_final.slots[1].entrant_id = Some("player-2".to_owned());
-    grand_final.slots[1].entrant_name = "Player 2".to_owned();
-    grand_final.winner_id = Some("player-1".to_owned());
-    grand_final.state = 3;
-    let phase_two_grand_final_id = snapshot.events[0]
-        .sets
-        .iter()
-        .find(|set| set.phase_order == Some(2) && set.full_round_text == "Grand Final")
-        .unwrap()
-        .set_id
-        .clone();
-    let phase_two_grand_final = snapshot.events[0]
-        .sets
-        .iter_mut()
-        .find(|set| set.set_id == phase_two_grand_final_id)
-        .unwrap();
-    phase_two_grand_final.winner_progression_seed_id = None;
-    phase_two_grand_final.winner_progression_id = None;
-    phase_two_grand_final.loser_progression_seed_id = None;
-    phase_two_grand_final.loser_progression_id = None;
-    for seed in &mut snapshot.events[0].phase_groups[1].seeds {
-        seed.progression_id = None;
-    }
-    for seed in &mut snapshot.events[0].phase_groups[2].seeds {
-        seed.progression_id = None;
-    }
-
-    rebuild_progression_from_completed_sets(&mut snapshot);
-
-    assert_eq!(
-        snapshot.events[0].phase_groups[1].seeds[0]
-            .entrant_id
-            .as_deref(),
-        Some("player-1")
-    );
-    assert_eq!(
-        snapshot.events[0].phase_groups[1].seeds[1]
-            .entrant_id
-            .as_deref(),
-        Some("player-2")
-    );
-    let phase_two_slots = snapshot.events[0]
-        .sets
-        .iter()
-        .filter(|set| set.phase_order == Some(2))
-        .flat_map(|set| set.slots.iter())
-        .filter_map(|slot| slot.entrant_id.as_deref())
+        .filter(|group| group.phase_order == Some(1))
+        .cloned()
         .collect::<Vec<_>>();
-    assert!(phase_two_slots.contains(&"player-1"));
-    assert!(phase_two_slots.contains(&"player-2"));
+    assert_eq!(source_groups.len(), 2);
+    let target_group_id = snapshot.events[0]
+        .phase_groups
+        .iter()
+        .find(|group| group.phase_order == Some(2))
+        .unwrap()
+        .phase_group_id
+        .clone();
 
-    let phase_two_grand_final = snapshot.events[0]
-        .sets
-        .iter_mut()
-        .find(|set| set.set_id == phase_two_grand_final_id)
-        .unwrap();
-    phase_two_grand_final.slots[0].entrant_id = Some("player-1".to_owned());
-    phase_two_grand_final.slots[0].entrant_name = "Player 1".to_owned();
-    phase_two_grand_final.slots[1].entrant_id = Some("player-2".to_owned());
-    phase_two_grand_final.slots[1].entrant_name = "Player 2".to_owned();
-    phase_two_grand_final.winner_id = Some("player-1".to_owned());
-    phase_two_grand_final.state = 3;
+    for source_group in &source_groups {
+        let final_id = snapshot.events[0]
+            .sets
+            .iter()
+            .find(|set| {
+                source_group.set_ids.contains(&set.set_id)
+                    && set.full_round_text == "Grand Final"
+            })
+            .unwrap()
+            .set_id
+            .clone();
+        loop {
+            let next_set_id = snapshot.events[0].sets.iter().find(|set| {
+                source_group.set_ids.contains(&set.set_id)
+                    && set.set_id != final_id
+                    && !set.is_bye
+                    && !set.is_intermediate
+                    && set.state != 3
+                    && set.slots.iter().all(|slot| slot.entrant_id.is_some())
+            }).map(|set| set.set_id.clone());
+            let Some(set_id) = next_set_id else {
+                break;
+            };
+            let set = snapshot.events[0]
+                .sets
+                .iter_mut()
+                .find(|set| set.set_id == set_id)
+                .unwrap();
+            set.winner_id = set.slots[0].entrant_id.clone();
+            set.state = 3;
+            rebuild_progression_from_completed_sets(&mut snapshot);
+        }
+        assert!(snapshot.events[0]
+            .phase_groups
+            .iter()
+            .find(|group| group.phase_group_id == target_group_id)
+            .unwrap()
+            .seeds
+            .iter()
+            .filter(|seed| seed.origin_phase_group_id.as_deref()
+                == Some(source_group.phase_group_id.as_str()))
+            .all(|seed| seed.entrant_id.is_none()));
+        let final_set = snapshot.events[0]
+            .sets
+            .iter_mut()
+            .find(|set| set.set_id == final_id)
+            .unwrap();
+        assert!(final_set.slots.iter().all(|slot| slot.entrant_id.is_some()));
+        final_set.winner_id = final_set.slots[0].entrant_id.clone();
+        final_set.state = 3;
+        let finalists = final_set
+            .slots
+            .iter()
+            .filter_map(|slot| slot.entrant_id.clone())
+            .collect::<std::collections::HashSet<_>>();
+        rebuild_progression_from_completed_sets(&mut snapshot);
 
-    rebuild_progression_from_completed_sets(&mut snapshot);
+        let target_group = snapshot.events[0]
+            .phase_groups
+            .iter()
+            .find(|group| group.phase_group_id == target_group_id)
+            .unwrap();
+        let advanced = target_group.seeds
+            .iter()
+            .filter(|seed| seed.origin_phase_group_id.as_deref()
+                == Some(source_group.phase_group_id.as_str()))
+            .filter_map(|seed| seed.entrant_id.as_deref())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(advanced.len(), 2);
+        assert!(finalists.iter().all(|entrant_id| advanced.contains(entrant_id.as_str())));
+        assert!(advanced.iter().all(|entrant_id| {
+            snapshot.events[0]
+                .sets
+                .iter()
+                .filter(|set| source_group.set_ids.contains(&set.set_id))
+                .flat_map(|set| set.slots.iter())
+                .any(|slot| slot.entrant_id.as_deref() == Some(*entrant_id))
+        }));
+    }
 
-    assert_eq!(
-        snapshot.events[0].phase_groups[2].seeds[0]
-            .entrant_id
-            .as_deref(),
-        Some("player-1")
-    );
-    assert_eq!(
-        snapshot.events[0].phase_groups[2].seeds[1]
-            .entrant_id
-            .as_deref(),
-        Some("player-2")
-    );
+    let phase_two_entrants = snapshot.events[0]
+        .phase_groups
+        .iter()
+        .find(|group| group.phase_group_id == target_group_id)
+        .unwrap()
+        .seeds
+        .iter()
+        .filter_map(|seed| seed.entrant_id.as_deref())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(phase_two_entrants.len(), 4);
 }
 
 #[test]

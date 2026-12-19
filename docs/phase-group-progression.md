@@ -118,7 +118,7 @@ standingsはsetを解決できたentrantだけではなく、phaseGroupのseed�
 ローカル結果からの進出は、phaseGroupのprogression単位で処理します。
 
 1. phaseGroup内のset結果を確定する。
-2. ROUND ROBINでは全setの結果が揃うまでstandingsを確定進出へ反映しない。
+2. ROUND ROBINとローカルSE/DEでは、Pool内の進行対象setがすべて完了するまでstandingsを確定進出へ反映しない。ローカルSE/DEは各Poolの最終順位を計算し、`progressionsOut.originPlacement` の順に上位から割り当てる。Grand Final Resetが必要な場合はResetの結果確定まで待つ。
 3. standingsと `progressionsOut.originPlacement` から進出順位を決める。
 4. 進出先phaseGroupのseedから、該当する `progressionId` のseedを探す。
 5. 進出entrantを対象seedへ割り当てる。

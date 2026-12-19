@@ -1198,21 +1198,23 @@ fn is_grand_final_reset_set(set: &SetSnapshot) -> bool {
     is_grand_final_set(set) && set.full_round_text.to_lowercase().contains("reset")
 }
 
-fn is_visible_grand_final_reset(sets: &[SetSnapshot], reset_set: &SetSnapshot) -> bool {
+fn is_visible_grand_final_reset(event: &models::EventSnapshot, reset_set: &SetSnapshot) -> bool {
     if !is_grand_final_reset_set(reset_set) {
         return true;
     }
 
-    let reset_phase = normalize_optional_key(reset_set.phase_name.as_ref());
-    let reset_group = normalize_optional_key(reset_set.phase_group_name.as_ref());
+    storage::is_active_grand_final_reset_set(event, reset_set)
+}
 
-    sets.iter().any(|set| {
-        is_grand_final_set(set)
-            && !is_grand_final_reset_set(set)
-            && set.state == 3
-            && normalize_optional_key(set.phase_name.as_ref()) == reset_phase
-            && normalize_optional_key(set.phase_group_name.as_ref()) == reset_group
-    })
+fn mobile_set_is_completed(
+    set: &SetSnapshot,
+    event_id: &str,
+    pending_results: &[models::LocalSetResultMeta],
+) -> bool {
+    set.state >= 3
+        || pending_results.iter().any(|pending| {
+            pending.event_id == event_id && pending.set_id == set.set_id && pending.confirmed
+        })
 }
 
 fn sort_pending_set_results_by_phase_order(
@@ -1482,6 +1484,73 @@ mod tests {
             seed_origin_order: None,
             score: None,
         }
+    }
+
+    #[test]
+    fn mobile_grand_final_reset_visibility_requires_a_completed_losers_side_win() {
+        let mut grand_final = make_set("gf", "Grand Final", Some(3));
+        grand_final.phase_group_id = Some("pool".to_owned());
+        grand_final.state = 3;
+        grand_final.winner_id = Some("upper".to_owned());
+        grand_final.slots = vec![
+            make_slot(Some("upper"), "Upper"),
+            make_slot(Some("lower"), "Lower"),
+        ];
+        let mut reset = make_set("gf-reset", "Grand Final Reset", Some(4));
+        reset.phase_group_id = Some("pool".to_owned());
+        let inactive_event = models::EventSnapshot {
+            origin: Default::default(),
+            event_id: "event".to_owned(),
+            name: "Event".to_owned(),
+            phases: Vec::new(),
+            phase_groups: Vec::new(),
+            entrants: Vec::new(),
+            sets: vec![grand_final.clone(), reset.clone()],
+        };
+        assert!(!is_visible_grand_final_reset(
+            &inactive_event,
+            &inactive_event.sets[1]
+        ));
+
+        let mut losers_set = make_set("losers", "Losers Round 1", Some(-1));
+        losers_set.phase_group_id = Some("pool".to_owned());
+        losers_set.winner_id = Some("lower".to_owned());
+        losers_set.slots = vec![
+            make_slot(Some("lower"), "Lower"),
+            make_slot(Some("other"), "Other"),
+        ];
+        grand_final.winner_id = Some("lower".to_owned());
+        let active_event = models::EventSnapshot {
+            origin: Default::default(),
+            event_id: "event".to_owned(),
+            name: "Event".to_owned(),
+            phases: Vec::new(),
+            phase_groups: Vec::new(),
+            entrants: Vec::new(),
+            sets: vec![losers_set, grand_final, reset],
+        };
+        assert!(is_visible_grand_final_reset(
+            &active_event,
+            &active_event.sets[2]
+        ));
+    }
+
+    #[test]
+    fn mobile_completed_check_includes_confirmed_pending_results() {
+        let mut set = make_set("set", "Round 1", Some(1));
+        let mut pending = make_pending_result("set", 1);
+
+        assert!(mobile_set_is_completed(&set, "event", &[pending.clone()]));
+        assert!(!mobile_set_is_completed(
+            &set,
+            "other-event",
+            &[pending.clone()]
+        ));
+
+        pending.confirmed = false;
+        assert!(!mobile_set_is_completed(&set, "event", &[pending]));
+        set.state = 3;
+        assert!(mobile_set_is_completed(&set, "event", &[]));
     }
 
     #[test]
@@ -2974,6 +3043,8 @@ fn mobile_input_html() -> String {
         let directWinnerId = null;
         let drawSelected = false;
         let shouldRefreshSetListOnReturn = false;
+        let setListRequestInProgress = false;
+        let setListRefreshQueued = false;
 
         function updateHeaderInfo(info) {
             const eventAlias = (info && info.eventAlias && info.eventAlias.trim()) || '';
@@ -4129,6 +4200,23 @@ fn mobile_input_html() -> String {
         }
 
         async function fetchSets() {
+            if (setListRequestInProgress) {
+                setListRefreshQueued = true;
+                return;
+            }
+            setListRequestInProgress = true;
+            try {
+                await fetchAndRenderSets();
+            } finally {
+                setListRequestInProgress = false;
+                if (setListRefreshQueued) {
+                    setListRefreshQueued = false;
+                    void fetchSets();
+                }
+            }
+        }
+
+        async function fetchAndRenderSets() {
             setLocalizedText(submitStatus, '');
             const q = encodeURIComponent(searchBox.value || '');
             const url = `/mobile/api/sets?slug=${encodeURIComponent(slug)}&eventId=${encodeURIComponent(eventId)}&q=${q}&token=${encodeURIComponent(token)}`;
@@ -4529,7 +4617,11 @@ fn mobile_input_html() -> String {
         });
 
         window.setInterval(() => {
-            void pollSetCallStatus();
+            if (searchView && !searchView.hidden) {
+                void fetchSets();
+            } else {
+                void pollSetCallStatus();
+            }
         }, autoRefreshMs);
 
         void fetchSets();
@@ -5406,10 +5498,6 @@ fn handle_mobile_input_http_request(app: &tauri::AppHandle, mut request: tiny_ht
                 )
             })
             .collect::<HashMap<String, Option<String>>>();
-        let confirmed_pending_set_ids = confirmed_pending_results
-            .keys()
-            .map(String::as_str)
-            .collect::<HashSet<_>>();
         let first_to_n_next_set_ids = mobile_first_to_n_next_set_ids(event, &confirmed_pending_results);
 
         let set_display_code_by_id = build_set_display_code_by_id(&sets);
@@ -5417,7 +5505,7 @@ fn handle_mobile_input_http_request(app: &tauri::AppHandle, mut request: tiny_ht
         let mut items = sets
             .iter()
             .filter(|set| !crate::models::is_intermediate_set(&event.phase_groups, set))
-            .filter(|set| is_visible_grand_final_reset(&sets, set))
+            .filter(|set| is_visible_grand_final_reset(event, set))
             .filter(|set| {
                 if !mobile_set_is_first_to_n_wins(event, set) {
                     return true;
@@ -5482,7 +5570,11 @@ fn handle_mobile_input_http_request(app: &tauri::AppHandle, mut request: tiny_ht
                     &event_id,
                     &set.set_id,
                 ),
-                state: if confirmed_pending_set_ids.contains(set.set_id.as_str()) {
+                state: if mobile_set_is_completed(
+                    set,
+                    &event_id,
+                    &workspace.local_meta.pending_set_results,
+                ) {
                     3
                 } else {
                     set.state
@@ -5780,7 +5872,11 @@ fn handle_mobile_input_http_request(app: &tauri::AppHandle, mut request: tiny_ht
             return;
         }
 
-        if target_set.state == 3 {
+        if mobile_set_is_completed(
+            &target_set,
+            &event_id,
+            &workspace_before.local_meta.pending_set_results,
+        ) {
             respond_json(
                 request,
                 400,
@@ -6497,6 +6593,19 @@ fn handle_mobile_input_http_request(app: &tauri::AppHandle, mut request: tiny_ht
                 request,
                 423,
                 "{\"error\":\"このプールは編集ロック中のため、スマートフォンから結果を送信できません。\"}".to_owned(),
+            );
+            return;
+        }
+
+        if mobile_set_is_completed(
+            &target_set,
+            &payload.event_id,
+            &workspace.local_meta.pending_set_results,
+        ) {
+            respond_json(
+                request,
+                409,
+                "{\"error\":\"completed set results cannot be changed\"}".to_owned(),
             );
             return;
         }

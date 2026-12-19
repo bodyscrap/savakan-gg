@@ -400,58 +400,6 @@ fn progression_id_for_seed(seed: &SeedEntry) -> Option<String> {
     ))
 }
 
-fn set_progression_output(
-    set: &mut SetSnapshot,
-    seed: &SeedEntry,
-    progression_id: &str,
-    winner: bool,
-) {
-    let (
-        progression_seed_id,
-        progression_id_field,
-        seed_num,
-        placeholder_name,
-        origin_phase_group_id,
-        origin_phase_group_display_identifier,
-        origin_phase_order,
-        origin_placement,
-        origin_order,
-    ) = if winner {
-        (
-            &mut set.winner_progression_seed_id,
-            &mut set.winner_progression_id,
-            &mut set.winner_progression_seed_num,
-            &mut set.winner_progression_seed_placeholder_name,
-            &mut set.winner_progression_origin_phase_group_id,
-            &mut set.winner_progression_origin_phase_group_display_identifier,
-            &mut set.winner_progression_origin_phase_order,
-            &mut set.winner_progression_origin_placement,
-            &mut set.winner_progression_origin_order,
-        )
-    } else {
-        (
-            &mut set.loser_progression_seed_id,
-            &mut set.loser_progression_id,
-            &mut set.loser_progression_seed_num,
-            &mut set.loser_progression_seed_placeholder_name,
-            &mut set.loser_progression_origin_phase_group_id,
-            &mut set.loser_progression_origin_phase_group_display_identifier,
-            &mut set.loser_progression_origin_phase_order,
-            &mut set.loser_progression_origin_placement,
-            &mut set.loser_progression_origin_order,
-        )
-    };
-    *progression_seed_id = Some(seed.seed_id.clone());
-    *progression_id_field = Some(progression_id.to_owned());
-    *seed_num = Some(seed.seed_num);
-    *placeholder_name = seed.placeholder_name.clone();
-    *origin_phase_group_id = seed.origin_phase_group_id.clone();
-    *origin_phase_group_display_identifier = seed.origin_phase_group_display_identifier.clone();
-    *origin_phase_order = seed.origin_phase_order;
-    *origin_placement = seed.origin_placement;
-    *origin_order = seed.origin_order;
-}
-
 fn next_power_of_two(value: usize) -> usize {
     value.next_power_of_two()
 }
@@ -1352,26 +1300,6 @@ pub fn generate_local_snapshot(
                     seed.entrant_name = None;
                 }
                 seeds.push(seed);
-            }
-            for seed in seeds
-                .iter()
-                .filter(|seed| seed.origin_phase_order.is_some())
-            {
-                let Some(progression_id) = progression_id_for_seed(seed) else {
-                    continue;
-                };
-                for source_set in &mut builder.sets {
-                    if source_set.phase_group_id.as_deref() != seed.origin_phase_group_id.as_deref()
-                    {
-                        continue;
-                    }
-                    if source_set.winner_placement == seed.origin_placement {
-                        set_progression_output(source_set, seed, &progression_id, true);
-                    }
-                    if source_set.loser_placement == seed.origin_placement {
-                        set_progression_output(source_set, seed, &progression_id, false);
-                    }
-                }
             }
             phase_group_ids.push((group_id, display_identifier, group_name));
             group_entries.push(seeds);

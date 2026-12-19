@@ -66,6 +66,7 @@ fn local_phase_one_reset_is_visible_and_defers_next_phase_until_confirmed() {
         apply_local_progression_incremental(
             &mut snapshot, "event", &grand_final_id, winner, &targets,
         );
+        rebuild_progression_from_completed_sets(&mut snapshot);
         let target_entrants = |snapshot: &TournamentSnapshot| {
             snapshot.events[0].phase_groups.iter()
                 .filter(|group| group.phase_order == Some(2))
@@ -104,6 +105,7 @@ fn local_phase_one_reset_is_visible_and_defers_next_phase_until_confirmed() {
         reset.state = 3;
         let targets = build_progression_targets_by_source(&snapshot, &snapshot.events[0]);
         apply_local_progression_incremental(&mut snapshot, "event", &reset_id, &upper, &targets);
+        rebuild_progression_from_completed_sets(&mut snapshot);
         assert_eq!(target_entrants(&snapshot).iter().filter(|id| id.is_some()).count(), 2);
         let mut reloaded: TournamentSnapshot =
             serde_json::from_str(&serde_json::to_string(&snapshot).unwrap()).unwrap();

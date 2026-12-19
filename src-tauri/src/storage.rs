@@ -4659,6 +4659,11 @@ fn build_progression_targets_by_source(
         };
         let source = &event.sets[source_index];
         let target = &event.sets[target_index];
+        if event.origin == EventOrigin::Local
+            && graph_phase_group_key(source) != graph_phase_group_key(target)
+        {
+            continue;
+        }
         let source_progression_seed_id = match edge.relation.as_str() {
             "winner" => source.winner_progression_seed_id.as_deref(),
             "loser" => source.loser_progression_seed_id.as_deref(),
@@ -4777,102 +4782,6 @@ fn build_progression_targets_by_source(
                 is_progression,
                 seed_targets,
             });
-    }
-
-    for source_set in &event.sets {
-        if event.origin != EventOrigin::Local {
-            break;
-        }
-        if source_set.winner_placement.is_none() && source_set.loser_placement.is_none() {
-            continue;
-        }
-        let Some(source_group) = phase_group_for_set(event, source_set) else {
-            continue;
-        };
-        if source_group.progressions_out.is_empty() {
-            continue;
-        }
-        let Some(source_phase_order) = source_group.phase_order else {
-            continue;
-        };
-        let Some((target_phase_id, target_phase_order)) =
-            next_phase_id_and_order(event, source_group.phase_id.as_deref(), source_phase_order)
-        else {
-            continue;
-        };
-        let target_groups = event
-            .phase_groups
-            .iter()
-            .enumerate()
-            .filter(|(_, group)| {
-                group.phase_order == Some(target_phase_order)
-                    && target_phase_id
-                        .as_deref()
-                        .is_none_or(|phase_id| group.phase_id.as_deref() == Some(phase_id))
-            })
-            .collect::<Vec<_>>();
-        for (relation, placement) in [
-            source_set
-                .winner_placement
-                .map(|placement| ("winner", placement)),
-            source_set
-                .loser_placement
-                .map(|placement| ("loser", placement)),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let Some(progression) = source_group
-                .progressions_out
-                .iter()
-                .find(|progression| progression.origin_placement == Some(placement))
-            else {
-                continue;
-            };
-            for &(group_index, target_group) in &target_groups {
-                for (seed_index, seed) in
-                    target_group.seeds.iter().enumerate().filter(|(_, seed)| {
-                        seed.progression_id.as_deref() == Some(progression.progression_id.as_str())
-                            || (seed.progression_id.is_none()
-                                && seed.origin_phase_order == Some(source_phase_order)
-                                && (seed.origin_phase_group_id.as_deref()
-                                    == Some(source_group.phase_group_id.as_str())
-                                    || normalize_group_key(
-                                        seed.origin_phase_group_display_identifier.as_ref(),
-                                    ) == normalize_group_key(
-                                        source_group.display_identifier.as_ref(),
-                                    ))
-                                && seed.origin_placement == Some(placement)
-                                && (progression.origin_order.is_none()
-                                    || seed.origin_order == progression.origin_order))
-                    })
-                {
-                    let seed_target = ProgressionSeedTarget {
-                        group_index,
-                        seed_index,
-                        seed_id: seed.seed_id.clone(),
-                        seed_num: seed.seed_num,
-                        placeholder_name: seed.placeholder_name.clone(),
-                        dependent_slots: dependent_slots_by_seed_id
-                            .get(seed.seed_id.as_str())
-                            .cloned()
-                            .unwrap_or_default(),
-                    };
-                    for &(set_index, slot_index) in &seed_target.dependent_slots {
-                        targets_by_source
-                            .entry(source_set.set_id.clone())
-                            .or_default()
-                            .push(ProgressionTarget {
-                                set_index,
-                                slot_index,
-                                relation: relation.to_owned(),
-                                is_progression: true,
-                                seed_targets: vec![seed_target.clone()],
-                            });
-                    }
-                }
-            }
-        }
     }
 
     for targets in targets_by_source.values_mut() {
@@ -5041,6 +4950,20 @@ fn rebuild_progression_from_completed_sets(
                 .map(|set| (event.event_id.clone(), phase_group_key(set)))
         })
         .collect::<HashSet<_>>();
+    let local_elimination_groups = snapshot
+        .events
+        .iter()
+        .flat_map(|event| {
+            event
+                .sets
+                .iter()
+                .filter(|set| {
+                    phase_group_for_set(event, set)
+                        .is_some_and(|group| is_local_elimination_progression_group(event, group))
+                })
+                .map(|set| (event.event_id.clone(), phase_group_key(set)))
+        })
+        .collect::<HashSet<_>>();
     let phase_steps = snapshot
         .events
         .iter()
@@ -5075,6 +4998,27 @@ fn rebuild_progression_from_completed_sets(
         };
         if let Some(phase_index) = crate::models::phase_sequence_index_for_set(event, set) {
             round_robin_groups_by_phase
+                .entry((event_index, phase_index))
+                .or_default()
+                .push(group_key.clone());
+        }
+    }
+    let mut local_elimination_groups_by_phase =
+        HashMap::<(usize, usize), Vec<String>>::new();
+    for (event_id, group_key) in &local_elimination_groups {
+        let Some(event_index) = event_indices_by_id.get(event_id).copied() else {
+            continue;
+        };
+        let event = &snapshot.events[event_index];
+        let Some(set) = event
+            .sets
+            .iter()
+            .find(|set| phase_group_key(set) == *group_key)
+        else {
+            continue;
+        };
+        if let Some(phase_index) = crate::models::phase_sequence_index_for_set(event, set) {
+            local_elimination_groups_by_phase
                 .entry((event_index, phase_index))
                 .or_default()
                 .push(group_key.clone());
@@ -5137,6 +5081,24 @@ fn rebuild_progression_from_completed_sets(
                 );
             }
         }
+        if let Some(group_keys) =
+            local_elimination_groups_by_phase.get(&(event_index, phase_index))
+        {
+            for group_key in group_keys {
+                let mut invalidated_group_set_ids = HashSet::new();
+                apply_completed_local_elimination_progression(
+                    snapshot,
+                    &event_id,
+                    group_key,
+                    &mut invalidated_group_set_ids,
+                );
+                invalidated_result_set_ids.extend(
+                    invalidated_group_set_ids
+                        .into_iter()
+                        .map(|set_id| (event_id.clone(), set_id)),
+                );
+            }
+        }
     }
 
     for completed in &completed_sets {
@@ -5181,6 +5143,33 @@ fn rebuild_progression_from_completed_sets(
                 .into_iter()
                 .map(|set_id| (event_id.clone(), set_id)),
         );
+    }
+    for (event_id, group_key) in local_elimination_groups {
+        let Some(event_index) = event_indices_by_id.get(&event_id).copied() else {
+            continue;
+        };
+        let has_phase = snapshot.events[event_index].sets.iter().any(|set| {
+            phase_group_key(set) == group_key
+                && crate::models::phase_sequence_index_for_set(
+                    &snapshot.events[event_index],
+                    set,
+                )
+                .is_some()
+        });
+        if !has_phase {
+            let mut invalidated_group_set_ids = HashSet::new();
+            apply_completed_local_elimination_progression(
+                snapshot,
+                &event_id,
+                &group_key,
+                &mut invalidated_group_set_ids,
+            );
+            invalidated_result_set_ids.extend(
+                invalidated_group_set_ids
+                    .into_iter()
+                    .map(|set_id| (event_id.clone(), set_id)),
+            );
+        }
     }
 
     let normalize_sources_started_at = Instant::now();
@@ -6737,6 +6726,29 @@ fn is_inactive_grand_final_reset_set(
         .is_some_and(|winner_id| winner_is_from_losers_side(event, grand_final, winner_id))
 }
 
+pub(crate) fn is_active_grand_final_reset_set(
+    event: &EventSnapshot,
+    reset_set: &crate::models::SetSnapshot,
+) -> bool {
+    if !is_grand_final_reset_set(reset_set) {
+        return false;
+    }
+
+    let Some(grand_final) = event.sets.iter().find(|set| {
+        is_grand_final_set(set)
+            && !is_grand_final_reset_set(set)
+            && same_phase_group(set, reset_set)
+    }) else {
+        return false;
+    };
+
+    grand_final.state == 3
+        && grand_final
+            .winner_id
+            .as_deref()
+            .is_some_and(|winner_id| winner_is_from_losers_side(event, grand_final, winner_id))
+}
+
 fn move_entrant_slot_first(slots: &mut [crate::models::SetSlotSnapshot], entrant_id: &str) -> bool {
     let Some(entrant_index) = slots
         .iter()
@@ -8113,6 +8125,77 @@ fn is_completed_round_robin_group(
         })
 }
 
+fn is_local_elimination_progression_group(
+    event: &EventSnapshot,
+    group: &crate::models::PhaseGroupSnapshot,
+) -> bool {
+    event.origin == EventOrigin::Local
+        && matches!(
+            group.bracket_type.as_deref(),
+            Some("SINGLE_ELIMINATION" | "DOUBLE_ELIMINATION")
+        )
+        && !group.progressions_out.is_empty()
+}
+
+fn is_completed_local_elimination_group(
+    snapshot: &TournamentSnapshot,
+    event_id: &str,
+    group_key: &str,
+) -> bool {
+    let Some(event) = snapshot.events.iter().find(|event| event.event_id == event_id) else {
+        return false;
+    };
+    let Some(set) = event
+        .sets
+        .iter()
+        .find(|set| phase_group_key(set) == group_key)
+    else {
+        return false;
+    };
+    let Some(source_group) = phase_group_for_set(event, set) else {
+        return false;
+    };
+    if !is_local_elimination_progression_group(event, source_group) {
+        return false;
+    }
+
+    let group_key = phase_group_key(set);
+    let group_sets = event
+        .sets
+        .iter()
+        .filter(|set| phase_group_key(set) == group_key)
+        .collect::<Vec<_>>();
+    if group_sets.is_empty()
+        || group_sets.iter().any(|set| {
+            if set.is_bye || is_inactive_grand_final_reset_set(event, set) {
+                return false;
+            }
+            set.state != 3
+                || set.winner_id.is_none()
+                || set.slots.iter().filter(|slot| slot.entrant_id.is_some()).count() < 2
+        })
+    {
+        return false;
+    }
+
+    let reset_is_owed = source_group.grand_final_reset
+        && group_sets
+            .iter()
+            .find(|set| is_grand_final_set(set) && !is_grand_final_reset_set(set))
+            .and_then(|set| {
+                set.winner_id
+                    .as_deref()
+                    .map(|winner_id| (set, winner_id))
+            })
+            .is_some_and(|(grand_final, winner_id)| {
+                winner_is_from_losers_side(event, grand_final, winner_id)
+                    && !group_sets.iter().any(|set| {
+                        is_grand_final_reset_set(set) && set.winner_id.is_some()
+                    })
+            });
+    !reset_is_owed
+}
+
 fn apply_completed_round_robin_progression(
     snapshot: &mut TournamentSnapshot,
     event_id: &str,
@@ -8259,6 +8342,40 @@ fn apply_completed_round_robin_progression(
         .then_with(|| left.cmp(right))
     });
 
+    apply_phase_group_standings_progression(
+        snapshot,
+        event_id,
+        &source_group,
+        target_phase_id,
+        target_phase_order,
+        standings,
+        invalidated_set_ids,
+    );
+}
+
+fn round_robin_game_score_for_tiebreak(score: f64) -> f64 {
+    if score == -1.0 {
+        0.0
+    } else {
+        score
+    }
+}
+
+fn apply_phase_group_standings_progression(
+    snapshot: &mut TournamentSnapshot,
+    event_id: &str,
+    source_group: &crate::models::PhaseGroupSnapshot,
+    target_phase_id: Option<String>,
+    target_phase_order: i64,
+    standings: Vec<String>,
+    invalidated_set_ids: &mut HashSet<String>,
+) {
+    let Some(source_phase_order) = source_group.phase_order else {
+        return;
+    };
+    let Some(event) = snapshot.events.iter().find(|event| event.event_id == event_id) else {
+        return;
+    };
     let mut progressions = source_group.progressions_out.clone();
     progressions.sort_by(|left, right| {
         left.origin_placement
@@ -8364,12 +8481,130 @@ fn apply_completed_round_robin_progression(
     }
 }
 
-fn round_robin_game_score_for_tiebreak(score: f64) -> f64 {
-    if score == -1.0 {
-        0.0
-    } else {
-        score
+fn apply_completed_local_elimination_progression(
+    snapshot: &mut TournamentSnapshot,
+    event_id: &str,
+    group_key: &str,
+    invalidated_set_ids: &mut HashSet<String>,
+) {
+    let Some(event) = snapshot.events.iter().find(|event| event.event_id == event_id) else {
+        return;
+    };
+    let Some(source_group) = event
+        .sets
+        .iter()
+        .find(|set| phase_group_key(set) == group_key)
+        .and_then(|set| phase_group_for_set(event, set))
+        .filter(|group| is_local_elimination_progression_group(event, group))
+        .cloned()
+    else {
+        return;
+    };
+    let Some(source_phase_order) = source_group.phase_order else {
+        return;
+    };
+    let Some((target_phase_id, target_phase_order)) =
+        next_phase_id_and_order(event, source_group.phase_id.as_deref(), source_phase_order)
+    else {
+        return;
+    };
+    if !is_completed_local_elimination_group(snapshot, event_id, group_key) {
+        return;
     }
+
+    let group_sets = event
+        .sets
+        .iter()
+        .filter(|set| phase_group_key(set) == group_key)
+        .collect::<Vec<_>>();
+    let mut entrant_ids = Vec::<String>::new();
+    let mut terminals = HashMap::<String, (i8, i64, bool)>::new();
+    let mut placement_matches = Vec::<(String, String)>::new();
+
+    for set in &group_sets {
+        let entrants = set
+            .slots
+            .iter()
+            .filter_map(|slot| {
+                let entrant_id = slot.entrant_id.as_ref()?;
+                if !entrant_ids.contains(entrant_id) {
+                    entrant_ids.push(entrant_id.clone());
+                }
+                Some(entrant_id.clone())
+            })
+            .collect::<Vec<_>>();
+        let Some(winner_id) = set.winner_id.as_deref() else {
+            continue;
+        };
+        if entrants.len() < 2 {
+            continue;
+        }
+        let lowered_round_text = set.full_round_text.trim().to_lowercase();
+        if lowered_round_text.contains("place") || lowered_round_text.contains("位決定") {
+            for entrant_id in entrants {
+                if entrant_id != winner_id {
+                    placement_matches.push((winner_id.to_owned(), entrant_id));
+                }
+            }
+            continue;
+        }
+
+        let side = if is_grand_final_reset_set(set) {
+            3
+        } else if is_grand_final_set(set) {
+            2
+        } else if is_losers_set(set) {
+            1
+        } else {
+            0
+        };
+        let round = set.round.unwrap_or_default().abs();
+        for entrant_id in entrants {
+            let terminal = (side, round, entrant_id == winner_id);
+            if terminals
+                .get(&entrant_id)
+                .is_none_or(|current| terminal > *current)
+            {
+                terminals.insert(entrant_id, terminal);
+            }
+        }
+    }
+
+    let terminal_of = |entrant_id: &str| {
+        terminals
+            .get(entrant_id)
+            .copied()
+            .unwrap_or((-1, 0, false))
+    };
+    let mut ranks = entrant_ids
+        .iter()
+        .map(|entrant_id| {
+            let terminal = terminal_of(entrant_id);
+            let rank = 1 + entrant_ids
+                .iter()
+                .filter(|other| terminal_of(other) > terminal)
+                .count();
+            (entrant_id.clone(), rank)
+        })
+        .collect::<HashMap<_, _>>();
+    for (winner_id, loser_id) in placement_matches {
+        if ranks.get(&winner_id) == ranks.get(&loser_id) {
+            if let Some(rank) = ranks.get_mut(&loser_id) {
+                *rank += 1;
+            }
+        }
+    }
+    entrant_ids.sort_by_key(|entrant_id| ranks.get(entrant_id).copied().unwrap_or(usize::MAX));
+
+    apply_phase_group_standings_progression(
+        snapshot,
+        event_id,
+        &source_group,
+        target_phase_id,
+        target_phase_order,
+        entrant_ids,
+        invalidated_set_ids,
+    );
 }
 
 #[cfg(test)]
@@ -11832,8 +12067,31 @@ fn upsert_local_set_result_inner(
         && existing_set_state.1
         && !existing_set_state.0
         && is_completed_round_robin_group(&snapshot, &applied_event_id, &input.set_id);
+    let local_elimination_group_completed = should_advance
+        && existing_set_state.1
+        && !existing_set_state.0
+        && snapshot
+            .events
+            .iter()
+            .find(|event| event.event_id == applied_event_id)
+            .and_then(|event| {
+                event
+                    .sets
+                    .iter()
+                    .find(|set| set.set_id == input.set_id)
+            })
+            .is_some_and(|set| {
+                is_completed_local_elimination_group(
+                    &snapshot,
+                    &applied_event_id,
+                    &phase_group_key(set),
+                )
+            });
     let should_rebuild_progression =
-        !existing_set_state.1 || existing_set_state.0 || round_robin_group_completed;
+        !existing_set_state.1
+            || existing_set_state.0
+            || round_robin_group_completed
+            || local_elimination_group_completed;
 
     if should_advance && !existing_set_state.0 && !existing_set_state.1 {
         let progression_started_at = Instant::now();
