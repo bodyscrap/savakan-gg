@@ -129,3 +129,31 @@ fn share_archive_supports_legacy_and_seed_mapping_versions() {
         }])
     );
 }
+
+#[test]
+fn share_archive_excludes_set_play_sides_that_do_not_match_event_slots() {
+    let event = event_fixture();
+    let set_play_sides = vec![
+        SetPlaySideMeta {
+            set_id: "set-1".to_owned(),
+            entrant_id: "entrant-a".to_owned(),
+            play_side: PlaySide::OneP,
+        },
+        SetPlaySideMeta {
+            set_id: "set-1".to_owned(),
+            entrant_id: "entrant-c".to_owned(),
+            play_side: PlaySide::TwoP,
+        },
+        SetPlaySideMeta {
+            set_id: "missing-set".to_owned(),
+            entrant_id: "entrant-a".to_owned(),
+            play_side: PlaySide::OneP,
+        },
+    ];
+
+    let exported = filter_set_play_sides_for_event(&event, &set_play_sides);
+
+    assert_eq!(exported.len(), 1);
+    assert_eq!(exported[0].set_id, "set-1");
+    assert_eq!(exported[0].entrant_id, "entrant-a");
+}

@@ -2263,6 +2263,31 @@ pub fn save_snapshot(app: &AppHandle, snapshot: &TournamentSnapshot) -> Result<(
     Ok(())
 }
 
+fn filter_set_play_sides_for_event(
+    event: &EventSnapshot,
+    set_play_sides: &[SetPlaySideMeta],
+) -> Vec<SetPlaySideMeta> {
+    let valid_set_slot_keys = event
+        .sets
+        .iter()
+        .flat_map(|set| {
+            set.slots.iter().filter_map(move |slot| {
+                slot.entrant_id
+                    .as_ref()
+                    .map(|entrant_id| (set.set_id.as_str(), entrant_id.as_str()))
+            })
+        })
+        .collect::<HashSet<_>>();
+
+    set_play_sides
+        .iter()
+        .filter(|side| {
+            valid_set_slot_keys.contains(&(side.set_id.as_str(), side.entrant_id.as_str()))
+        })
+        .cloned()
+        .collect()
+}
+
 pub fn export_tournament_share_archive(
     app: &AppHandle,
     slug: &str,
@@ -2323,11 +2348,6 @@ pub fn export_tournament_share_archive(
         }
     };
     let event = pristine_event;
-    let event_set_ids = event
-        .sets
-        .iter()
-        .map(|set| set.set_id.as_str())
-        .collect::<HashSet<_>>();
     let event_entrant_ids = event
         .sets
         .iter()
@@ -2360,12 +2380,7 @@ pub fn export_tournament_share_archive(
                 category_selections: entrant.category_selections.clone(),
             })
             .collect(),
-        set_play_sides: local_meta
-            .set_play_sides
-            .iter()
-            .filter(|side| event_set_ids.contains(side.set_id.as_str()))
-            .cloned()
-            .collect::<Vec<SetPlaySideMeta>>(),
+        set_play_sides: filter_set_play_sides_for_event(event, &local_meta.set_play_sides),
     };
 
     Ok(TournamentShareArchive {
