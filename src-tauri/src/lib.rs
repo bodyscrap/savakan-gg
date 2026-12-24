@@ -34,9 +34,10 @@ use models::{
     ShuffleInitialPhaseSeedsInput, TournamentPreview, TournamentShareArchive, TournamentSnapshot,
     TournamentWorkspace,
 };
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tiny_http::{Header, Response, Server};
 use tokio::time::sleep;
 
@@ -9067,8 +9068,24 @@ async fn reset_set_result_cascade(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            if let Err(error) = window.unminimize() {
+                eprintln!("Failed to restore main window: {error}");
+            }
+            if let Err(error) = window.show() {
+                eprintln!("Failed to show main window: {error}");
+            }
+            if let Err(error) = window.set_focus() {
+                eprintln!("Failed to focus main window: {error}");
+            }
+        } else {
+            eprintln!("Main window not found after second-instance launch");
+        }
+    }));
+    builder
         .setup(|app| {
             overlay_layout::initialize(app.handle())?;
             Ok(())

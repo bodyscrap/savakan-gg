@@ -5777,9 +5777,7 @@ pub fn list_local_snapshot_events(
         }
     }
 
-    let needs_graph_fallback =
-        items.is_empty() || items.values().any(|item| item.tournament_name == item.slug);
-    if needs_graph_fallback {
+    if items.is_empty() {
         for entry in fs::read_dir(&dir)
             .map_err(|e| format!("保存済みスナップショット一覧の取得に失敗しました: {e}"))?
         {

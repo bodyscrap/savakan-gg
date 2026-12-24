@@ -393,7 +393,7 @@ pub fn initialize(app: &tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Cannot create overlay settings directory: {e}"))?;
     let path = dir.join("overlay-layouts.json");
     let layouts = read_layouts(&path)?;
-    copy_preset_images_to_workspaces(&dir, &layouts)?;
+    copy_active_preset_images_to_workspace(&dir, &layouts)?;
     STORE
         .set(Mutex::new((path, layouts)))
         .map_err(|_| "Overlay settings already initialized.".to_owned())
@@ -437,7 +437,22 @@ fn write_preset_image(
     component_id: &str,
     image_data: &str,
 ) -> Result<String, String> {
-    let (_, extension, bytes) = parse_image_data_url(image_data)?;
+    let (mime_type, extension, bytes) = parse_image_data_url(image_data)?;
+    write_preset_image_bytes(data_dir, preset_id, component_id, extension, &bytes)?;
+    Ok(format!(
+        "data:{};base64,{}",
+        mime_type,
+        STANDARD.encode(bytes)
+    ))
+}
+
+fn write_preset_image_bytes(
+    data_dir: &Path,
+    preset_id: &str,
+    component_id: &str,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<(), String> {
     let component_file_id = Sha256::digest(component_id.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -447,35 +462,51 @@ fn write_preset_image(
         .map_err(|error| format!("Cannot create preset work directory: {error}"))?;
     let path = directory.join(format!("image-{component_file_id}.{extension}"));
     let current = fs::read(&path).ok();
-    if current.as_deref() != Some(bytes.as_slice()) {
-        fs::write(&path, &bytes)
+    if current.as_deref() != Some(bytes) {
+        fs::write(&path, bytes)
             .map_err(|error| format!("Cannot copy image into preset work directory: {error}"))?;
     }
-    Ok(format!(
-        "data:image/{};base64,{}",
-        match extension {
-            "jpg" => "jpeg",
-            other => other,
-        },
-        STANDARD.encode(bytes)
-    ))
+    Ok(())
 }
 
-fn copy_preset_images_to_workspaces(data_dir: &Path, layouts: &Layouts) -> Result<(), String> {
+fn copy_preset_images_to_workspace(data_dir: &Path, preset: &Preset) -> Result<(), String> {
     if !data_dir.is_dir() {
         return Err("The overlay settings directory does not exist.".to_owned());
     }
-    for preset in &layouts.presets {
-        let directory = preset_workspace_path(data_dir, &preset.id);
-        fs::create_dir_all(&directory)
-            .map_err(|error| format!("Cannot create preset work directory: {error}"))?;
-        for component in &preset.components {
-            if !component.image.is_empty() {
-                write_preset_image(data_dir, &preset.id, &component.id, &component.image)?;
-            }
+    let directory = preset_workspace_path(data_dir, &preset.id);
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("Cannot create preset work directory: {error}"))?;
+    for component in &preset.components {
+        if !component.image.is_empty() {
+            let (_, extension, bytes) = parse_image_data_url(&component.image)?;
+            write_preset_image_bytes(data_dir, &preset.id, &component.id, extension, &bytes)?;
         }
     }
     Ok(())
+}
+
+fn copy_preset_images_to_workspaces(data_dir: &Path, layouts: &Layouts) -> Result<(), String> {
+    for preset in &layouts.presets {
+        copy_preset_images_to_workspace(data_dir, preset)?;
+    }
+    Ok(())
+}
+
+fn copy_active_preset_images_to_workspace(
+    data_dir: &Path,
+    layouts: &Layouts,
+) -> Result<(), String> {
+    let Some(active_preset_id) = layouts.active_preset_id.as_deref() else {
+        return Ok(());
+    };
+    let Some(preset) = layouts
+        .presets
+        .iter()
+        .find(|preset| preset.id == active_preset_id)
+    else {
+        return Ok(());
+    };
+    copy_preset_images_to_workspace(data_dir, preset)
 }
 
 #[tauri::command]
@@ -539,8 +570,12 @@ pub fn get_overlay_preset_workspace(preset_id: String) -> Result<String, String>
         .parent()
         .ok_or("Cannot locate the overlay settings directory.")?;
     let directory = preset_workspace_path(data_dir, &preset_id);
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("Cannot create preset work directory: {error}"))?;
+    if let Some(preset) = store.1.presets.iter().find(|preset| preset.id == preset_id) {
+        copy_preset_images_to_workspace(data_dir, preset)?;
+    } else {
+        fs::create_dir_all(&directory)
+            .map_err(|error| format!("Cannot create preset work directory: {error}"))?;
+    }
     directory
         .to_str()
         .map(str::to_owned)
@@ -892,6 +927,51 @@ mod tests {
             .path();
         assert_eq!(normalized, image_data);
         assert_eq!(fs::read(image_path).unwrap(), b"hello");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn copies_images_only_for_the_requested_preset_workspace() {
+        let directory =
+            std::env::temp_dir().join(format!("savakan-overlay-lazy-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        let mut layouts = sample();
+        let mut other_preset = layouts.presets[0].clone();
+        other_preset.id = "other".to_owned();
+        layouts.presets.push(other_preset);
+
+        copy_preset_images_to_workspace(&directory, &layouts.presets[0]).unwrap();
+
+        let requested_workspace = preset_workspace_path(&directory, "preset");
+        let other_workspace = preset_workspace_path(&directory, "other");
+        assert_eq!(fs::read_dir(&requested_workspace).unwrap().count(), 1);
+        assert!(!other_workspace.exists());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn copies_only_the_active_preset_images_during_initialization() {
+        let directory = std::env::temp_dir().join(format!(
+            "savakan-overlay-active-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        let mut layouts = sample();
+        let mut other_preset = layouts.presets[0].clone();
+        other_preset.id = "other".to_owned();
+        layouts.presets.push(other_preset);
+
+        copy_active_preset_images_to_workspace(&directory, &layouts).unwrap();
+
+        assert_eq!(
+            fs::read_dir(preset_workspace_path(&directory, "preset"))
+                .unwrap()
+                .count(),
+            1
+        );
+        assert!(!preset_workspace_path(&directory, "other").exists());
         fs::remove_dir_all(directory).unwrap();
     }
 

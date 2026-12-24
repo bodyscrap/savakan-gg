@@ -503,10 +503,7 @@ function App() {
   } = useSnapshotStartupRestore({
     localSnapshotEvents,
     loadingLocalSnapshotEvents,
-    workspace,
-    loadWorkspace,
     refreshLocalSnapshotEvents,
-    selectLocalSnapshotEvent: (item) => selectLocalSnapshotEventRef.current(item),
     setSlug,
     setSelectedEventId,
     setSelectedPhaseName,

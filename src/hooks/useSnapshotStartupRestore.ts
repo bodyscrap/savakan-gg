@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { LocalSnapshotEventListItem, TournamentWorkspace } from "../domain/tournamentWorkspaceRepository";
+import { useEffect, useRef, useState } from "react";
+import type { LocalSnapshotEventListItem } from "../domain/tournamentWorkspaceRepository";
 import {
   loadLastSlug,
   loadLastSnapshotSelection,
@@ -10,10 +10,7 @@ import { findSnapshotEventByIdentity } from "../domain/snapshotDisplay";
 type UseSnapshotStartupRestoreOptions = {
   localSnapshotEvents: LocalSnapshotEventListItem[];
   loadingLocalSnapshotEvents: boolean;
-  workspace: TournamentWorkspace | null;
-  loadWorkspace: (slug: string, eventId: string) => Promise<unknown>;
   refreshLocalSnapshotEvents: () => void | Promise<void>;
-  selectLocalSnapshotEvent: (item: LocalSnapshotEventListItem) => Promise<unknown>;
   setSlug: (slug: string) => void;
   setSelectedEventId: (eventId: string) => void;
   setSelectedPhaseName: (phaseName: string) => void;
@@ -24,10 +21,7 @@ type UseSnapshotStartupRestoreOptions = {
 export function useSnapshotStartupRestore({
   localSnapshotEvents,
   loadingLocalSnapshotEvents,
-  workspace,
-  loadWorkspace,
   refreshLocalSnapshotEvents,
-  selectLocalSnapshotEvent,
   setSlug,
   setSelectedEventId,
   setSelectedPhaseName,
@@ -36,10 +30,9 @@ export function useSnapshotStartupRestore({
 }: UseSnapshotStartupRestoreOptions) {
   const startupSavedSlugRef = useRef("");
   const startupSavedEventIdRef = useRef("");
-  const startupRestoreReadyRef = useRef(false);
+  const [startupRestoreReady, setStartupRestoreReady] = useState(false);
   const localSnapshotEventsLoadedOnceRef = useRef(false);
   const startupAutoRestoreDoneRef = useRef(false);
-  const startupDirectRestoreTriedRef = useRef(false);
   const startupListRestoreRetryCountRef = useRef(0);
 
   useEffect(() => {
@@ -91,7 +84,7 @@ export function useSnapshotStartupRestore({
         }
       } finally {
         if (alive) {
-          startupRestoreReadyRef.current = true;
+          setStartupRestoreReady(true);
         }
       }
     })();
@@ -106,39 +99,16 @@ export function useSnapshotStartupRestore({
       return;
     }
 
-    if (!startupRestoreReadyRef.current || !localSnapshotEventsLoadedOnceRef.current) {
-      return;
-    }
-
-    if (workspace) {
-      startupAutoRestoreDoneRef.current = true;
+    if (
+      !startupRestoreReady
+      || !localSnapshotEventsLoadedOnceRef.current
+      || loadingLocalSnapshotEvents
+    ) {
       return;
     }
 
     const savedSlug = startupSavedSlugRef.current.trim();
     const savedEventId = startupSavedEventIdRef.current;
-
-    if (savedSlug !== "" && savedEventId !== "" && !startupDirectRestoreTriedRef.current) {
-      startupDirectRestoreTriedRef.current = true;
-
-      void (async () => {
-        try {
-          await loadWorkspace(savedSlug, savedEventId);
-          setSlug(toSlugInput(savedSlug));
-          setSelectedEventId(savedEventId);
-          startupAutoRestoreDoneRef.current = true;
-        } catch {
-          if (!loadingLocalSnapshotEvents) {
-            void refreshLocalSnapshotEvents();
-          }
-        }
-      })();
-      return;
-    }
-
-    if (loadingLocalSnapshotEvents) {
-      return;
-    }
 
     if (savedSlug === "") {
       startupAutoRestoreDoneRef.current = true;
@@ -169,9 +139,20 @@ export function useSnapshotStartupRestore({
     startupAutoRestoreDoneRef.current = true;
 
     if (matched) {
-      void selectLocalSnapshotEvent(matched);
+      startupSavedSlugRef.current = matched.slug;
+      startupSavedEventIdRef.current = matched.eventId;
+      setSlug(toSlugInput(matched.slug));
+      setSelectedEventId(matched.eventId);
+      if (matched.lastSelectedPhaseName?.trim()) {
+        setSelectedPhaseName(matched.lastSelectedPhaseName.trim());
+      }
+      if (matched.lastSelectedPhaseName?.trim() && matched.lastSelectedPhaseGroupName?.trim()) {
+        setSelectedPhasePoolKey(
+          `${matched.lastSelectedPhaseName.trim()}::${matched.lastSelectedPhaseGroupName.trim()}`,
+        );
+      }
     }
-  }, [loadingLocalSnapshotEvents, localSnapshotEvents, workspace]);
+  }, [loadingLocalSnapshotEvents, localSnapshotEvents, startupRestoreReady]);
 
   return {
     startupSavedSlugRef,
