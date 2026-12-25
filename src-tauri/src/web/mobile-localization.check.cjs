@@ -59,6 +59,14 @@ test('mobile First to N controls include draw, next-set, and stream-time actions
     assert.ok(mobileHtml.includes('/mobile/api/set-stream-start'));
 });
 
+test('mobile refreshes the event alias and syncs the latest value to an active overlay', () => {
+    assert.match(mobileHtml, /const previousEventAlias = mobileEventAlias;\s*updateHeaderInfo\(info\);\s*eventAliasChanged = previousEventAlias !== mobileEventAlias;/);
+    assert.match(mobileHtml, /if \(eventAliasChanged\) \{\s*await syncOverlayFromDetailIfNeeded\(\);/);
+    assert.match(mobileHtml, /window\.setInterval\(\(\) => \{\s*void fetchEventInfo\(\);/);
+    assert.match(mobileHtml, /async function syncOverlayFromDetailIfNeeded\(\) \{[\s\S]*?const payload = buildOverlayPayloadFromDetail\(selectedSet\);/);
+    assert.doesNotMatch(mobileHtml, /buildOverlayPayloadFromDetail\(selectedSet,\s*overlayState\.eventAlias/);
+});
+
 test('every translation has both languages and matching parameters', () => {
     for (const [key, pair] of Object.entries(messages)) {
         assert.equal(pair.length, 2, key);

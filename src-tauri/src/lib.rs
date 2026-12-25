@@ -3066,6 +3066,7 @@ fn mobile_input_html() -> String {
 
         async function fetchEventInfo() {
             const url = `/mobile/api/event-meta?slug=${encodeURIComponent(slug)}&eventId=${encodeURIComponent(eventId)}&token=${encodeURIComponent(token)}`;
+            let eventAliasChanged = false;
             try {
                 const response = await fetch(url, { cache: 'no-store' });
                 if (!response.ok) {
@@ -3073,9 +3074,16 @@ fn mobile_input_html() -> String {
                     return;
                 }
                 const info = await response.json();
+                const previousEventAlias = mobileEventAlias;
                 updateHeaderInfo(info);
+                eventAliasChanged = previousEventAlias !== mobileEventAlias;
             } catch (error) {
                 updateHeaderInfo(null);
+                return;
+            }
+
+            if (eventAliasChanged) {
+                await syncOverlayFromDetailIfNeeded();
             }
         }
 
@@ -4181,7 +4189,7 @@ fn mobile_input_html() -> String {
                 return;
             }
 
-            const payload = buildOverlayPayloadFromDetail(selectedSet, overlayState.eventAlias ?? '');
+            const payload = buildOverlayPayloadFromDetail(selectedSet);
             const response = await fetch('/mobile/api/overlay-toggle?slug=' + encodeURIComponent(slug) + '&eventId=' + encodeURIComponent(eventId) + '&token=' + encodeURIComponent(token), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -4311,6 +4319,7 @@ fn mobile_input_html() -> String {
                 sideActions.hidden = false;
             }
             await refreshOverlayState();
+            await syncOverlayFromDetailIfNeeded();
             await refreshSetCallStatus();
             renderDetailSlots(detail);
         }
@@ -4618,6 +4627,7 @@ fn mobile_input_html() -> String {
         });
 
         window.setInterval(() => {
+            void fetchEventInfo();
             if (searchView && !searchView.hidden) {
                 void fetchSets();
             } else {
