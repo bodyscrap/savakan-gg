@@ -1,6 +1,6 @@
 [package]
 name = "savakan-gg"
-version = "0.26.1"
+version = "0.26.2"
 description = "Tournament manger."
 authors = ["Savaki"]
 edition = "2021"
